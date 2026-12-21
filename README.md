@@ -1,86 +1,85 @@
 # Syntx Workflow
 
-Шаблон рабочего процесса для разработки с ИИ-агентом: **вторая память в репозитории** (файлы, которые агент читает вместо исследования кода) + **конструктор стартового промпта**.
+Инфраструктура рабочего процесса для разработки с ИИ-агентом:
 
-- 🔗 Конструктор промпта (GitHub Pages): <https://headmad.github.io/syntx-workflow/>
-- 📦 Шаблон проекта для нового репозитория: [`template/`](./template)
-- 🧠 Протокол агента: [`template/CLAUDE.md`](./template/CLAUDE.md)
+- 🧠 **Вторая память** в репозитории (`.ai/STATE.md`, `.ai/MAP.md`) + протокол агента (`CLAUDE.md`)
+- 🧩 **Конструктор стартового промпта** — SvelteKit 5 → GitHub Pages: <https://headmad.github.io/syntx-workflow/>
+- 📦 **Шаблон проекта** для нового репозитория: [`template/`](./template)
+- 🔁 **Расширение автопродолжения чата**: [`extension/`](./extension)
+- 📝 **Промпты**: `prompts/initial.md` (собирается конструктором), `prompts/continue.md`, `prompts/README.md`
 
-## Что внутри
+## Структура
 
 ```
 .
-├── constructor/              # SvelteKit 5 (runes) + adapter-static → GitHub Pages
-│   └── src/lib/prompt-template.md   # мастер-шаблон стартового промпта с {{ПЕРЕМЕННЫМИ}}
-├── prompts/
-│   ├── initial.md            # стартовый промпт (копия мастер-шаблона)
-│   └── continue.md           # короткий промпт «продолжение» для следующей сессии
-├── template/                 # шаблон проекта: клонируй/копируй и начинай работу
-│   ├── .ai/
-│   │   ├── STATE.md          # ≤ 25 строк: что сделано, что дальше (перезаписывается каждую задачу)
-│   │   ├── MAP.md            # автогенерация: карта модулей по слоям
-│   │   └── README.md         # как устроена вторая память
-│   ├── CLAUDE.md             # протокол работы агента (экономия контекста, слои, завершение задачи)
-│   ├── PROJECT.md            # видение, роадмап, журнал решений
-│   ├── docs/                 # документация для людей (открывается выборочно)
-│   ├── scripts/ai-sync.mjs   # генератор .ai/MAP.md + валидатор модулей
-│   ├── .gitignore
-│   └── .env.example
-├── .github/workflows/pages.yml   # сборка конструктора и деплой на GitHub Pages
-├── .env.example              # какие переменные нужны локально (токен — только в .env, он в .gitignore)
-└── README.md
+├── constructor/                 SvelteKit 2 + Svelte 5 (runes) + adapter-static → GitHub Pages
+│   └── src/lib/
+│       ├── js/                  чистые модули: fieldCatalog, renderPrompt, patScopes, promptTemplate, slugify
+│       └── svelte/
+│           ├── state/           constructorState (руны + localStorage)
+│           ├── ui/              UiButton, UiCard, UiField, UiInput, UiSelect, UiTextarea
+│           ├── features/        PromptForm, AccessHints, PromptPreview
+│           ├── widgets/         ConstructorHeader, ConstructorWorkspace
+│           └── pages/           ConstructorPage
+├── extension/                   Chrome MV3: content.js, popup, manifest
+├── template/                    шаблон проекта: .ai/, CLAUDE.md, PROJECT.md, docs/, scripts/ai-sync.mjs
+├── prompts/                     initial.md, continue.md, README.md
+├── scripts/ai-sync.mjs          генерирует .ai/MAP.md, валидирует модули (index.js + schema)
+├── .ai/                         STATE.md, MAP.md, README.md
+├── docs/                        ARCHITECTURE, CONTRIBUTING, DATA, STYLING, TESTING
+├── .github/workflows/pages.yml  деплой конструктора на GitHub Pages
+├── CLAUDE.md                    протокол агента для этого репозитория
+├── PROJECT.md                   видение, инварианты, роадмап, журнал решений
+└── .env.example                 какие переменные нужны локально (токен — только в .env, он в .gitignore)
 ```
-
-## Как начать новый проект
-
-1. Возьми шаблон:
-
-   ```bash
-   npx degit HeadMad/syntx-workflow/template my-project
-   cd my-project
-   git init -b main
-   ```
-
-   (или скопируй папку `template/` руками; или нажми **Use this template** — но тогда в репозиторий попадёт и конструктор.)
-
-2. Настрой `.env` (по `.env.example`): `GITHUB_REPO`, `GITHUB_TOKEN` в приватном репозитории — `.env` уже в `.gitignore`.
-
-3. Открой конструктор, заполни поля, скопируй промпт и вставь его в чат с ИИ-агентом.
-
-4. Дальше каждую новую сессию начинай с `prompts/continue.md` — агент сам прочитает `CLAUDE.md`, `PROJECT.md`, `.ai/STATE.md` и `.ai/MAP.md`.
-
-## Вторая память
-
-| Файл | Кто пишет | Зачем |
-|------|-----------|-------|
-| `.ai/STATE.md` | агент, каждую задачу | что сделано, что проверено, какой следующий шаг (≤ 25 строк) |
-| `.ai/MAP.md` | `scripts/ai-sync.mjs` | карта модулей по слоям с описаниями из `*.schema.json` |
-| `PROJECT.md` | человек + агент | видение, роадмап, журнал решений |
-| `CLAUDE.md` | человек | протокол: как агенту работать с репозиторием |
-
-`ai:sync` падает с кодом 1, если у модуля нет `index.js` или `*.schema.json`, — поэтому память не может «тихо» разойтись с кодом.
 
 ## Конструктор промпта
 
-Форма с селектрируемыми переменными (стек, пакетный менеджер, хранение, язык, деплой, видимость) и текстовыми полями (название, идея, тема, стиль, доп. требования). Справа — готовый markdown, кнопки «Скопировать» и «Скачать .md». Значения полей сохраняются в `localStorage`.
+Форма из 8 селектов и 12 текстовых полей → готовый markdown с кнопками «Скопировать» и «Скачать .md».
 
-Локальный запуск:
+- **Условные поля.** Деплой по умолчанию — GitHub Pages. При выборе `VPS (…)` появляются поля доступа: хост, пользователь, порт, каталог, способ входа (`SSH-ключ` / `Пароль`); в промпт уходит отдельный блок про VPS вместо блока про Pages.
+- **Доступ к GitHub.** Поля: репозиторий, владелец, имя переменной с токеном, способ доступа (`PAT в .env`, `PAT в Secrets GitHub Actions`, `PAT на сессию`).
+- **Подсказки по правам PAT.** Панель «Права PAT» пересчитывается под настройки: всегда `Contents: Read and write` + `Metadata: Read`; `Pages` и `Workflows` — при деплое на Pages; `Secrets` — при способе через Secrets; `Administration: Read` — для приватного репозитория (опционально). Эти же права попадают в текст промпта.
+- **Условные блоки шаблона**: `{{#if DEPLOY_VPS}}…{{/if}}`, `DEPLOY_PAGES`, `DEPLOY_HOSTED`, `GITHUB_PRIVATE`.
+- Значения формы хранятся в `localStorage` (`syntx-workflow.constructor.v2`).
+
+## Расширение Auto-Relay
+
+`chrome://extensions` → режим разработчика → «Загрузить распакованное расширение» → папка `extension`.
+Открыть чат → иконка расширения → «разрешить здесь» → вставить в поле продолжения `prompts/continue.md` → включить.
+
+Останавливается сама: лимит итераций (40), стоп-слова `STOP_HUMAN` / `РАБОТА ЗАВЕРШЕНА`, ручное выключение. Подробности — в [`extension/README.md`](./extension/README.md).
+
+## Как начать новый проект
 
 ```bash
-cd constructor
-npm install
-npm run dev        # http://localhost:5173
+npx degit HeadMad/syntx-workflow/template my-project
+cd my-project && git init -b main
 ```
 
-Сборка и деплой — автоматически на `push` в `main` (GitHub Actions → Pages). Для локальной сборки под Pages: `BASE_PATH=/syntx-workflow npm run build`.
+Заполнить `.env` по `.env.example`, собрать промпт в конструкторе и вставить в чат. Дальше каждая сессия — с `prompts/continue.md`.
 
-## Как поправить шаблон промпта
+## Команды
 
-Мастер-шаблон лежит в `constructor/src/lib/prompt-template.md` (плейсхолдеры — `{{KEY}}`, список полей — `constructor/src/lib/fields.js`). Копия для чтения — `prompts/initial.md`. Держи их синхронными.
+```bash
+npm run ai:sync              # .ai/MAP.md + валидация модулей
+npm run install:constructor  # зависимости конструктора
+npm run check                # svelte-check (0 ошибок, 0 предупреждений)
+npm run build                # сборка конструктора (для Pages: BASE_PATH=/syntx-workflow)
+npm run dev                  # дев-сервер конструктора
+```
+
+## Правила репозитория
+
+- Слои: `js → state → ui → features → widgets → pages → routes`, только вниз, только через `index.js`.
+- Модуль = папка + реализация + `<Name>.schema.json` + `index.js`.
+- Меняешь API — обнови схему в том же коммите; `npm run ai:sync` ловит расхождения структуры.
+- Память обновляется в том же коммите, что и код: `.ai/STATE.md` (≤ 25 строк), `PROJECT.md` (роадмап/журнал).
+- Секреты — только в `.env` (в `.gitignore`), в коммитах и промптах токенов нет.
 
 ## Безопасность
 
-- `.env` в `.gitignore`; токен не коммитится и не печатается.
+- `.env` в `.gitignore`; в репозитории только `.env.example`.
 - Пуш с токеном из окружения:
 
   ```bash
@@ -88,7 +87,7 @@ npm run dev        # http://localhost:5173
   git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" push origin main
   ```
 
-- Используй fine-grained PAT, ограниченный одним репозиторием, с коротким сроком.
+- Используй fine-grained PAT на один репозиторий с коротким сроком; права — см. панель в конструкторе.
 
 ## Лицензия
 
