@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px/1.4 system-ui, sans-serif; width: 320px; padding: 10px; margin: 0; }
+  h3 { margin: 0 0 8px; font-size: 14px; }
+  label { display: block; margin: 6px 0; }
+  input[type=number] { width: 64px; }
+  input[type=text], textarea { width: 100%; box-sizing: border-box; }
+  textarea { resize: vertical; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .muted { color: #666; font-size: 12px; }
+  details { margin-top: 6px; }
+  button { cursor: pointer; }
+  #saved { color: green; font-size: 12px; }
+</style>
+</head>
+<body>
+  <h3>Syntx Auto-Relay</h3>
+
+  <label><input type="checkbox" id="enabled"> Включено</label>
+  <div class="muted">Сайт: <span id="origin">—</span> &nbsp; <button id="useHere">разрешить здесь</button></div>
+  <div class="row">Отправлено: <b id="iters">0</b> / <input type="number" id="max" min="1" value="40"> <button id="reset">сброс</button></div>
+  <div class="muted">Статус: <span id="status">—</span></div>
+
+  <label>Текст продолжения (можно вставить содержимое <code>prompts/continue.md</code>)
+    <textarea id="prompt" rows="3">продолжение</textarea>
+  </label>
+
+  <details>
+    <summary>Настройки</summary>
+    <label>Пауза после отправки, сек <input type="number" id="cooldown" value="15"></label>
+    <label>Тишина перед отправкой, сек <input type="number" id="stable" value="8"></label>
+    <label>Стоп-слова (через запятую)
+      <input type="text" id="stopWords">
+    </label>
+    <label>CSS-селектор поля ввода (опц.)
+      <input type="text" id="selIn" placeholder="авто">
+    </label>
+    <label>CSS-селектор кнопки отправки (опц.)
+      <input type="text" id="selSend" placeholder="авто">
+    </label>
+    <label>CSS-селектор кнопки «стоп» (опц.)
+      <input type="text" id="selStop" placeholder="авто">
+    </label>
+  </details>
+
+  <div class="row">
+    <button id="save">Сохранить</button> <span id="saved"></span>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
