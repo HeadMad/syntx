@@ -2,24 +2,23 @@
 
 ## Сделано (последняя задача)
 
-- Репозиторий переведён на правила Syntx Workflow: `.ai/`, `CLAUDE.md`, `PROJECT.md`, `docs/`, `scripts/ai-sync.mjs`, корневой `package.json`.
-- Конструктор разложен по слоям: 5 модулей `js`, 1 `state`, 6 `ui`, 3 `features`, 2 `widgets`, 1 `page` — все со схемами.
-- Поля доступа: GitHub (логин, переменная токена, способ доступа) + условные VPS-поля (`visibleIf` по DEPLOY); дефолт — GitHub Pages.
-- Права PAT считаются из опций (`patScopes`): Contents, Metadata, +Pages/Workflows (Pages), +Secrets, +Administration (private).
-- Шаблон промпта: условные блоки `{{#if DEPLOY_VPS|DEPLOY_PAGES|DEPLOY_HOSTED}}`, раздел 9.1 про доступ/PAT.
-- Расширение Auto-Relay в `extension/` (стоп-слова STOP_HUMAN / РАБОТА ЗАВЕРШЕНА).
-- Подводный камень: Svelte 5.63 ругается на `{@const}` — форма на `$derived`-секциях.
+- Репозиторий переименован в `syntx-start-prompt`; приложение перенесено из `constructor/` в корень, шаблон/расширение/промпты удалены из HEAD (живут в истории).
+- Новый слой `js`: `startFields`, `systemFields`, `fieldVisibility`, `templates` (start.md + system.md), `idb`, `setFactory`; удалены `fieldCatalog`, `promptTemplate`.
+- Стор `generatorState` (вместо `constructorState`): вкладки start/system, сеты в IndexedDB (`sets`), черновик и последний сет (`meta`), экспорт/импорт JSON, миграция из localStorage.
+- UI: новый `UiTabs`, `SetsPanel`, `PromptForm` стал универсальным, виджеты/страница переименованы в `Generator*`.
+- PWA: `manifest.webmanifest`, `sw.js` (network-first навигация, cache-first статика), иконки PNG (192/512/maskable/apple), регистрация SW в `+layout.svelte`.
+- Домен: `static/CNAME = syntx.headmad.ru`, из workflow убран `BASE_PATH`, добавлены шаги `ai:sync` и `check`.
+- Подводные камни: Svelte 5.63 ругается на `class:` и `{@const}` — убраны; у `templates` сначала не было `index.js` (ловит `ai:sync`).
 
 ## Изменённые файлы
 
-- `constructor/src/lib/js/**`, `constructor/src/lib/svelte/**`, `constructor/src/routes/+page.svelte`
-- `extension/**`, `scripts/ai-sync.mjs`, `.ai/**`, `docs/**`, `PROJECT.md`, `CLAUDE.md`, `README.md`, `package.json`, `prompts/initial.md`
+- `src/lib/**`, `src/routes/**`, `src/app.html`, `static/**`, `scripts/ai-sync.mjs`, `package.json`, `.github/workflows/pages.yml`, `.gitignore`, `README.md`, `PROJECT.md`, `CLAUDE.md`, `docs/**`, `.env.example`.
 
 ## Проверка
 
-- `npm run ai:sync`: 18 модулей, 0 нарушений; `npm run check`: 0/0; `BASE_PATH=/syntx-workflow npm run build` — ок.
-- Рендер: дефолт (Pages), VPS, Vercel+Secrets — без незаполненных плейсхолдеров.
+- `npm run ai:sync` — 19 модулей, 0 нарушений; `npm run check` — 0/0; `npm run build` — ок (CNAME/manifest/sw/icons в build).
+- Рендер: START-дефолт (без VPS, Pages-блок), SYSTEM (примеры скрыты/показаны), `setFactory` — ок.
 
 ## Следующий шаг
 
-- M4: автотест синхронности `prompts/initial.md` с мастер-шаблоном (в `ai:sync` или CI).
+- M5: шаринг сета ссылкой (`#hash`, сжатый JSON) — без сервера.

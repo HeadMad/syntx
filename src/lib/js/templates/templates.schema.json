@@ -1,0 +1,7 @@
+{
+	"name": "templates",
+	"type": "data",
+	"description": "Мастер-шаблоны промптов: стартовый для агента и системный для модели",
+	"imports": [],
+	"exports": ["startTemplate", "systemTemplate"]
+}

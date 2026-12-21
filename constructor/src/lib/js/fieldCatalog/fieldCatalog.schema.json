@@ -1,7 +1,0 @@
-{
-	"name": "fieldCatalog",
-	"type": "data",
-	"description": "Каталог полей конструктора: селекты, тексты, условия видимости и значения по умолчанию",
-	"imports": [],
-	"exports": ["GROUPS", "SELECTS", "TEXTS", "DEFAULT_VALUES", "defaultValues", "isFieldVisible", "visibleOf"]
-}

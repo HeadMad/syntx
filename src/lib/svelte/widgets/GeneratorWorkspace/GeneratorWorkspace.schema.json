@@ -1,0 +1,8 @@
+{
+	"name": "GeneratorWorkspace",
+	"type": "widget",
+	"svelteVersion": 5,
+	"description": "Рабочая область генератора: сеты слева, форма с подсказками PAT в центре, превью справа",
+	"imports": ["SetsPanel", "PromptForm", "AccessHints", "PromptPreview", "UiButton"],
+	"props": [{ "name": "state", "type": "GeneratorState", "required": true }]
+}

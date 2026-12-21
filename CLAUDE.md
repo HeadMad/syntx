@@ -21,29 +21,29 @@
 
 ## 2. Что лежит в репозитории
 
-- `constructor/` — SvelteKit-приложение (конструктор промпта), деплой на GitHub Pages.
-- `template/` — шаблон проекта для новых репозиториев (вторая память, протокол, docs, ai-sync).
-- `extension/` — Chrome-расширение Auto-Relay (автопродолжение чата).
-- `prompts/` — `initial.md` (копия мастер-шаблона), `continue.md`, `README.md`.
+- `src/` — генератор промптов (SvelteKit, статика, PWA).
+- `src/lib/js/` — `startFields`, `systemFields`, `fieldVisibility`, `renderPrompt`, `patScopes`, `templates`, `idb`, `setFactory`, `slugify`.
+- `src/lib/svelte/` — `generatorState` + UI-слои.
+- `static/` — `CNAME`, `manifest.webmanifest`, `sw.js`, `icons/`, `favicon.svg`.
 - `scripts/ai-sync.mjs` — генератор `.ai/MAP.md` и валидатор модулей.
 - `docs/` — документация для людей.
 
-## 3. Атомарная архитектура конструктора
+## 3. Атомарная архитектура
 
-- Слои: `constructor/src/lib/js` → `svelte/state` → `svelte/ui` → `svelte/features` → `svelte/widgets` → `svelte/pages` → `routes`.
+- Слои: `src/lib/js` → `svelte/state` → `svelte/ui` → `svelte/features` → `svelte/widgets` → `svelte/pages` → `routes`.
 - Импорт только вниз и только через barrel `index.js` нижнего слоя, всегда по алиасу `$lib/...`.
 - Соседи по слою друг друга не импортируют (общий код — в модуль ниже).
 - Каждый модуль: папка + реализация + `<Name>.schema.json` + `index.js`.
 - Меняешь публичный API — обнови схему в том же коммите.
-- Мастер-шаблон промпта — `constructor/src/lib/js/promptTemplate/promptTemplate.md`; после правки копируй в `prompts/initial.md`.
-- Ключи `{{KEY}}` в шаблоне должны совпадать с `key` полей в `constructor/src/lib/js/fieldCatalog/fieldCatalog.js`.
+- Ключи `{{KEY}}` в шаблоне должны совпадать с `key` полей в каталоге (`startFields` / `systemFields`).
 
 ## 4. Правила стека
 
-- Только руны Svelte 5: `$state`, `$derived`, `$effect`, `$props()`, `$bindable()`. Никакого `export let`, `$:`, `createEventDispatcher`.
-- Статика через `base` из `$app/paths` (в `svelte.config.js` — `BASE_PATH`), без корневых путей.
-- Стили — в `<style>` модуля; цвета/отступы/радиусы — токены из `constructor/src/app.css`.
-- Расширение: vanilla JS, без сборки; правки — в `extension/`.
+- Только руны Svelte 5: `$state`, `$derived`, `$derived.by`, `$effect`, `$props()`, `$bindable()`. Никакого `export let`, `$:`, `createEventDispatcher`, `class:`-директив и `{@const}`.
+- Статика через `base` из `$app/paths` (в `svelte.config.js` — `BASE_PATH`, по умолчанию пусто: сайт в корне `syntx.headmad.ru`).
+- Стили — в `<style>` модуля; цвета/отступы/радиусы — токены из `src/app.css`.
+- Данные пользователя — только через `generatorState` и `js/idb`; прямой `localStorage` в новых фичах не использовать.
+- PWA-файлы в `static/`: меняешь кеш — поднимай `VERSION` в `static/sw.js`.
 
 ## 5. Завершение задачи
 

@@ -1,0 +1,8 @@
+{
+	"name": "SetsPanel",
+	"type": "feature",
+	"svelteVersion": 5,
+	"description": "Сайдбар сетов: название, сохранение, список с загрузкой/дублированием/удалением, экспорт и импорт",
+	"imports": ["UiButton", "UiInput"],
+	"props": [{ "name": "state", "type": "GeneratorState", "required": true }]
+}

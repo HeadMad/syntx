@@ -1,8 +1,0 @@
-{
-	"name": "ConstructorHeader",
-	"type": "widget",
-	"svelteVersion": 5,
-	"description": "Шапка конструктора: логотип, название и ссылка на репозиторий",
-	"imports": [],
-	"props": [{ "name": "children", "type": "snippet", "required": false }]
-}

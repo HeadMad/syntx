@@ -13,14 +13,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const LAYERS = [
-	'constructor/src/lib/js',
-	'constructor/src/lib/svelte/state',
-	'constructor/src/lib/svelte/ui',
-	'constructor/src/lib/svelte/features',
-	'constructor/src/lib/svelte/widgets',
-	'constructor/src/lib/svelte/pages'
+	'src/lib/js',
+	'src/lib/svelte/state',
+	'src/lib/svelte/ui',
+	'src/lib/svelte/features',
+	'src/lib/svelte/widgets',
+	'src/lib/svelte/pages'
 ];
-const ROUTES = 'constructor/src/routes';
+const ROUTES = 'src/routes';
 const MAX_DESC = Number(process.env.MAP_DESC_MAX) || 80;
 const warnings = [];
 

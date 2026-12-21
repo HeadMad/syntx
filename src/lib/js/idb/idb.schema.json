@@ -1,0 +1,7 @@
+{
+	"name": "idb",
+	"type": "utility",
+	"description": "Промис-обёртка IndexedDB: открытие базы и операции get/getAll/put/delete",
+	"imports": [],
+	"exports": ["openDb", "dbGetAll", "dbGet", "dbPut", "dbDelete"]
+}

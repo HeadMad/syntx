@@ -1,0 +1,12 @@
+{
+	"name": "UiTabs",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Переключатель вкладок: список {id,label}, активное значение и колбэк onchange",
+	"imports": [],
+	"props": [
+		{ "name": "tabs", "type": "{id:string;label:string}[]", "required": false, "defaultValue": "[]" },
+		{ "name": "value", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "onchange", "type": "function|null", "required": false }
+	]
+}

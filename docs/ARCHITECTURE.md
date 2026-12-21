@@ -1,24 +1,29 @@
 # Архитектура
 
-Репозиторий — инфраструктура рабочего процесса. Приложение в нём одно — конструктор промпта (`constructor/`), и оно построено по слоистой атомарной архитектуре.
+Одно приложение — генератор промптов (`SvelteKit 2 + Svelte 5 (runes) + adapter-static`, статика, PWA). Построено по слоистой атомарной архитектуре.
 
 ## Что где лежит
 
 ```
-constructor/                    SvelteKit 2 + Svelte 5 (runes) + adapter-static → GitHub Pages
-  src/lib/js/                   чистые функции и данные, без Svelte и DOM
-  src/lib/svelte/state/         стор-модули (.svelte.js), руны, персистентность
-  src/lib/svelte/ui/            презентационные примитивы (Ui*)
-  src/lib/svelte/features/      составные блоки с логикой
-  src/lib/svelte/widgets/       сборка фич в области экрана
-  src/lib/svelte/pages/         экраны целиком
-  src/routes/                   SvelteKit: тонкий роут + метаданные
-extension/                      Chrome MV3: автопродолжение чата (vanilla JS, без сборки)
-template/                       шаблон проекта для новых репозиториев
-prompts/                        initial.md (копия мастер-шаблона), continue.md, README.md
-scripts/ai-sync.mjs             генератор .ai/MAP.md и валидатор модулей
-.ai/                            вторая память агента (STATE.md, MAP.md, README.md)
-docs/                           эта документация
+src/app.css, app.html           токены стилей, разметка документа (manifest, theme-color)
+src/lib/js/                     чистые функции и данные, без Svelte и DOM
+  startFields/                  поля стартового промпта (селекты, тексты, дефолты)
+  systemFields/                 поля системного промпта
+  fieldVisibility/              visibleIf: equals / startsWith / includes
+  renderPrompt/                 условные блоки {{#if FLAG}} и подстановка {{KEY}}
+  patScopes/                    права fine-grained PAT по выбранным опциям
+  templates/                    start.md + system.md (мастер-шаблоны с ?raw)
+  idb/                          промис-обёртка IndexedDB
+  setFactory/                   createSet / patchSet / normalizeSet
+  slugify/                      безопасное имя файла
+src/lib/svelte/state/           generatorState (руны): значения, сеты, черновик, производные
+src/lib/svelte/ui/              UiButton, UiCard, UiField, UiInput, UiSelect, UiTabs, UiTextarea
+src/lib/svelte/features/        PromptForm, AccessHints, PromptPreview, SetsPanel
+src/lib/svelte/widgets/         GeneratorHeader, GeneratorWorkspace
+src/lib/svelte/pages/           GeneratorPage
+src/routes/                     +layout (регистрация SW), +page → <GeneratorPage />
+static/                         CNAME, manifest.webmanifest, sw.js, icons/, favicon.svg
+scripts/ai-sync.mjs             .ai/MAP.md + валидатор модулей
 ```
 
 ## Слои и направление зависимостей
@@ -26,13 +31,13 @@ docs/                           эта документация
 - Разрешено импортировать **только вниз**: `pages → widgets → features → ui → state → js`.
 - Запрещено: `js → state`, `ui → features`, любой импорт «вверх», импорт соседа по слою.
 - Импорт — только через barrel `index.js` нижнего слоя и по алиасу `$lib/...`.
-- `routes/` — тонкий: `<ConstructorPage />` + `svelte:head`. Без логики.
+- `routes/` — тонкий: `<GeneratorPage />` + `svelte:head`. Без логики.
 - `js` не импортирует Svelte вообще.
 
 ## Анатомия модуля
 
 ```
-constructor/src/lib/svelte/ui/UiField/
+src/lib/svelte/ui/UiField/
 ├── UiField.svelte            # реализация
 ├── UiField.schema.json       # контракт: props, imports, description
 └── index.js                  # barrel: единственная публичная точка входа
@@ -48,7 +53,7 @@ constructor/src/lib/svelte/ui/UiField/
 
 ```js
 // ❌ ui импортирует фичу (вверх)
-import PromptForm from '$lib/svelte/features/PromptForm';
+import PromptForm from '$lib/svelte/features/PromptForm/index.js';
 
 // ❌ сосед по слою
 import UiField from '../UiField/index.js';
@@ -57,6 +62,19 @@ import UiField from '../UiField/index.js';
 import UiField from '$lib/svelte/ui/UiField/index.js';
 ```
 
+## Два генератора и условные блоки
+
+- Стартовый промпт: `templates/start.md`, поля `startFields`, флаги `DEPLOY_PAGES`, `DEPLOY_VPS`, `DEPLOY_HOSTED`, `GITHUB_PRIVATE`; права PAT подставляются в `{{GITHUB_PAT_SCOPES}}` / `{{GITHUB_PAT_SHORT}}`.
+- Системный промпт: `templates/system.md`, поля `systemFields`, флаг `MODEL_EXAMPLES` (блок примеров скрыт, пока поле пустое).
+- Один движок рендера — `renderPrompt`; один стор — `generatorState`; один формат сетов.
+
+## PWA
+
+- `static/manifest.webmanifest`: standalone, start_url `/`, иконки 192/512 и maskable-512.
+- `static/sw.js`: навигация — network-first с фолбэком на кеш `/`; статика — cache-first с runtime-кешем; версия кеша в `VERSION` (поднимать при изменении стратегии).
+- Регистрация — в `src/routes/+layout.svelte`, только в PROD (`import.meta.env.PROD`).
+- `static/CNAME` = `syntx.headmad.ru`: сайт в корне домена, `BASE_PATH` не задаётся.
+
 ## Как добавить модуль
 
 1. Папка в нужном слое (`PascalCase` для компонентов, `camelCase` для функций).
@@ -64,10 +82,5 @@ import UiField from '$lib/svelte/ui/UiField/index.js';
 3. Реализация.
 4. `index.js` с реэкспортом.
 5. `npm run ai:sync` — проверит структуру и обновит `.ai/MAP.md`.
-
-## Условные блоки шаблона промпта
-
-Мастер-шаблон — `constructor/src/lib/js/promptTemplate/promptTemplate.md`.
-Плейсхолдеры `{{KEY}}` подставляются значениями формы, блоки `{{#if FLAG}}…{{/if}}` включаются по флагам из `renderPrompt.promptFlags` (например, `DEPLOY_VPS` — только при деплое на VPS). После правки шаблона копируй его в `prompts/initial.md`.
 
 Ориентиры: FSD <https://feature-sliced.design/>, Atomic Design <https://atomicdesign.bradfrost.com/>, Bulletproof React <https://github.com/alan2207/bulletproof-react>.

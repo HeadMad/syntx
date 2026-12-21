@@ -1,33 +1,42 @@
 # Данные
 
-Приложение — конструктор: пользовательских данных на сервере нет, всё состояние живёт в браузере.
+Пользовательских данных на сервере нет. Всё живёт в браузере: наборы конфигураций (сеты) и черновик — в IndexedDB, доступ к ним — только через `generatorState` и модуль `js/idb`.
 
-## Состояние конструктора
+## IndexedDB
 
-- Хранилище: `localStorage`, ключ `syntx-workflow.constructor.v2` (версия в ключе — при смене формы поднимать).
-- Формат: плоский объект `Record<KEY, string>`, ключи совпадают с `key` полей каталога и с плейсхолдерами шаблона.
-- Пишет и читает только слой `state` (`constructorState`): `init()` на `onMount`, `persist()` в `$effect`.
+- База: `syntx-start-prompt`, версия `1`.
+- Сторы:
+  - `sets` — ключ `id`; запись: `{ id, name, kind: 'start' | 'system', values: Record<KEY, string>, createdAt, updatedAt }`.
+  - `meta` — ключ `key`; записи: `{ key: 'draft', value: { start, system } }` и `{ key: 'last', value: { tab, activeSetId } }`.
+- Операции: `openDb()`, `dbGetAll`, `dbGet`, `dbPut`, `dbDelete` — промис-обёртки над одной транзакцией.
+- Схема создаётся в `onupgradeneeded`; при изменении структуры поднимать `DB_VERSION` и дописывать миграцию.
 
-## Каталог полей
+## Сеты
 
-`constructor/src/lib/js/fieldCatalog/fieldCatalog.js` — единственный источник правды о полях:
+- Фабрика (`setFactory`): `createSet({ name, kind, values })`, `patchSet(set, patch)`, `normalizeSet(raw)` (валидация при импорте и чтении), `defaultSetName(kind)`.
+- Название по умолчанию: «Стартовый промпт» / «Системный промпт».
+- Экспорт: `{ app, version, exportedAt, sets: [...] }`; импорт принимает и такой объект, и просто массив; `normalizeSet` отбраковывает записи с чужим `kind` или без `values`.
+- Сортировка списка — по `updatedAt` убыванию, фильтр по `kind === tab`.
 
-- `SELECTS` — селекты (STACK, BUILD, STORAGE, UI_LANG, DEPLOY, VPS_AUTH, VISIBILITY, GITHUB_ACCESS);
-- `TEXTS` — текстовые поля (PROJECT_*, GITHUB_*, VPS_*, STYLE, EXTRA);
-- `visibleIf` — условие видимости: `{ key, equals | startsWith | includes }`, например поля VPS видны только при `DEPLOY` → `VPS …`;
-- `defaultValues()` — дефолты (первый пункт каждого селекта; `DEPLOY` по умолчанию — `GitHub Pages (static)`).
+## Каталоги полей
 
-## Производные значения
+- `startFields` — `START_GROUPS`, `START_SELECTS`, `START_TEXTS`, `defaultStartValues()`.
+- `systemFields` — `SYSTEM_GROUPS`, `SYSTEM_SELECTS`, `SYSTEM_TEXTS`, `defaultSystemValues()`.
+- Условия видимости: `visibleIf: { key, equals | startsWith | includes }` → `fieldVisibility.visibleOf(list, values)`.
+- Дефолты: тексты из `DEFAULT_*`, селекты — первая опция (`DEPLOY` по умолчанию `GitHub Pages (static)`).
 
-- `promptFlags(values)` — флаги условных блоков шаблона: `DEPLOY_PAGES`, `DEPLOY_VPS`, `DEPLOY_HOSTED`, `GITHUB_PRIVATE`.
-- `renderPrompt(template, values)` — активные блоки + подстановка `{{KEY}}`.
-- `unfilledKeys(template, values)` — пустые плейсхолдеры активных блоков (показываются предупреждением).
-- `patScopes(values)` / `patSummary` / `patShort` — права fine-grained PAT:
-  - всегда `Contents: Read and write` + `Metadata: Read`;
-  - `Pages`, `Workflows` — при деплое на GitHub Pages;
-  - `Secrets` — при способе «PAT в Secrets GitHub Actions»;
-  - `Administration: Read` — при приватном репозитории (опционально).
+## Шаблоны и рендер
 
-## Шаблон промпта
+- `templates/start.md` и `templates/system.md` — markdown с `{{KEY}}` и блоками `{{#if FLAG}}…{{/if}}` (вложенность не поддерживается).
+- `renderPrompt.promptFlags(values)`: `DEPLOY_PAGES`, `DEPLOY_VPS`, `DEPLOY_HOSTED`, `GITHUB_PRIVATE`, `MODEL_EXAMPLES` (непустое поле примеров).
+- `renderPrompt(template, values)` → готовый текст; `unfilledKeys(template, values)` → пустые плейсхолдеры активных блоков.
+- Производные значения стартового промпта: `GITHUB_PAT_SCOPES` (список) и `GITHUB_PAT_SHORT` (строка) из `patScopes`.
+- Права PAT: Contents + Metadata всегда; Pages + Workflows при деплое на Pages; Secrets при `PAT в Secrets GitHub Actions`; Administration (опц.) для приватного репо.
 
-`constructor/src/lib/js/promptTemplate/promptTemplate.md` — markdown с `{{KEY}}` и блоками `{{#if FLAG}}…{{/if}}` (вложенность не поддерживается). Копия — `prompts/initial.md`.
+## Миграция со старой версии
+
+Если в IndexedDB нет ни сетов, ни черновика, но есть `localStorage['syntx-workflow.constructor.v2']`, при старте создаётся сет «Импорт из старой версии» (вид `start`).
+
+## Черновик
+
+`generatorState.persist()` пишет `meta` на каждое изменение значений (вызывается из `$effect` на странице): черновик обеих вкладок и последнюю вкладку/активный сет.

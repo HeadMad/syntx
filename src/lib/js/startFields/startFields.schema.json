@@ -1,0 +1,7 @@
+{
+	"name": "startFields",
+	"type": "data",
+	"description": "Поля генератора стартового промпта: группы, селекты, тексты и дефолты",
+	"imports": [],
+	"exports": ["START_GROUPS", "START_SELECTS", "START_TEXTS", "DEFAULT_START_VALUES", "defaultStartValues"]
+}

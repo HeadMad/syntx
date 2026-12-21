@@ -1,4 +1,4 @@
-name: Deploy constructor to GitHub Pages
+name: Deploy PWA to GitHub Pages
 
 on:
   push:
@@ -17,9 +17,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: constructor
     steps:
       - uses: actions/checkout@v4
 
@@ -27,19 +24,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: constructor/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build (BASE_PATH=/syntx-workflow)
+      - name: Validate module structure
+        run: npm run ai:sync
+
+      - name: Type / markup check
+        run: npm run check
+
+      - name: Build (static, custom domain)
         run: npm run build
-        env:
-          BASE_PATH: /syntx-workflow
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: constructor/build
+          path: build
 
   deploy:
     needs: build

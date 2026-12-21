@@ -6,8 +6,6 @@ node_modules/
 .svelte-kit/
 build/
 dist/
-constructor/build/
-constructor/.svelte-kit/
 
 # env & secrets
 .env

@@ -1,0 +1,7 @@
+{
+	"name": "setFactory",
+	"type": "utility",
+	"description": "Создание, патч и нормализация сетов промптов (id, вид, значения, метки времени)",
+	"imports": [],
+	"exports": ["newSetId", "defaultSetName", "createSet", "patchSet", "normalizeSet"]
+}

@@ -1,0 +1,8 @@
+{
+	"name": "GeneratorPage",
+	"type": "page",
+	"svelteVersion": 5,
+	"description": "Экран генератора целиком: шапка с вкладками, рабочая область и подвал",
+	"imports": ["generatorState", "GeneratorHeader", "GeneratorWorkspace"],
+	"props": []
+}

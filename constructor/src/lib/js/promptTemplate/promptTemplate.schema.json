@@ -1,7 +1,0 @@
-{
-	"name": "promptTemplate",
-	"type": "data",
-	"description": "Мастер-шаблон стартового промпта с плейсхолдерами и условными блоками",
-	"imports": [],
-	"exports": ["promptTemplate"]
-}

@@ -1,93 +1,97 @@
-# Syntx Workflow
+# Syntx Start Prompt
 
-Инфраструктура рабочего процесса для разработки с ИИ-агентом:
+Генератор промптов для работы с ИИ: **стартовый промпт** для агента-разработчика и **системный промпт** для модели. Собираешь поля → получаешь готовый markdown → сохраняешь конфигурацию как **сет**.
 
-- 🧠 **Вторая память** в репозитории (`.ai/STATE.md`, `.ai/MAP.md`) + протокол агента (`CLAUDE.md`)
-- 🧩 **Конструктор стартового промпта** — SvelteKit 5 → GitHub Pages: <https://headmad.github.io/syntx-workflow/>
-- 📦 **Шаблон проекта** для нового репозитория: [`template/`](./template)
-- 🔁 **Расширение автопродолжения чата**: [`extension/`](./extension)
-- 📝 **Промпты**: `prompts/initial.md` (собирается конструктором), `prompts/continue.md`, `prompts/README.md`
+- 🌐 Домен: <https://syntx.headmad.ru>
+- 📦 Репозиторий: <https://github.com/HeadMad/syntx-start-prompt>
+- 📱 PWA: ставится на рабочий стол, работает офлайн
+- 🗄️ Данные: IndexedDB браузера (без сервера, ничего не уходит наружу)
+
+## Что умеет
+
+**Два генератора во вкладках**
+
+| Вкладка | Что собирает | Особенности |
+|---------|--------------|-------------|
+| Стартовый промпт | большой бриф для агента: слои, `.ai/`, протокол, деплой | селекты стека/сборки/деплоя, поля доступа к GitHub и VPS (появляются по условию), подсказки по правам PAT |
+| Системный промпт | system prompt для модели: роль, цель, тон, формат, правила, запреты, контекст, примеры | блок примеров включается, только если поле заполнено |
+
+**Сеты**
+
+- «Сохранить сет» — конфигурация полей складывается в IndexedDB под именем; список сетов разделён по виду промпта.
+- Загрузка по клику, дублирование, удаление, индикатор «не сохранено».
+- Экспорт всех сетов в JSON и импорт обратно.
+- Черновик обеих вкладок и последний открытый сет запоминаются между перезагрузками.
+
+**PWA**
+
+- `manifest.webmanifest` (standalone, иконки 192/512 + maskable), `apple-touch-icon`, `theme-color`.
+- Service worker: навигация — network-first с офлайн-фолбэком, статика — cache-first.
+- Проверка: DevTools → Application → Manifest / Service Workers.
+
+**Условные поля и блоки**
+
+- `DEPLOY` по умолчанию — `GitHub Pages (static)`; при `VPS (…)` появляются хост, пользователь, порт, каталог, способ входа и отдельный блок промпта про VPS вместо Pages.
+- В шаблоне: `{{#if DEPLOY_VPS}}…{{/if}}`, `DEPLOY_PAGES`, `DEPLOY_HOSTED`, `MODEL_EXAMPLES`.
+- Права PAT пересчитываются от опций: Contents + Metadata всегда, Pages + Workflows для Pages, Secrets для Secrets-режима, Administration (опц.) для приватного репо.
 
 ## Структура
 
 ```
 .
-├── constructor/                 SvelteKit 2 + Svelte 5 (runes) + adapter-static → GitHub Pages
-│   └── src/lib/
-│       ├── js/                  чистые модули: fieldCatalog, renderPrompt, patScopes, promptTemplate, slugify
-│       └── svelte/
-│           ├── state/           constructorState (руны + localStorage)
-│           ├── ui/              UiButton, UiCard, UiField, UiInput, UiSelect, UiTextarea
-│           ├── features/        PromptForm, AccessHints, PromptPreview
-│           ├── widgets/         ConstructorHeader, ConstructorWorkspace
-│           └── pages/           ConstructorPage
-├── extension/                   Chrome MV3: content.js, popup, manifest
-├── template/                    шаблон проекта: .ai/, CLAUDE.md, PROJECT.md, docs/, scripts/ai-sync.mjs
-├── prompts/                     initial.md, continue.md, README.md
-├── scripts/ai-sync.mjs          генерирует .ai/MAP.md, валидирует модули (index.js + schema)
-├── .ai/                         STATE.md, MAP.md, README.md
-├── docs/                        ARCHITECTURE, CONTRIBUTING, DATA, STYLING, TESTING
-├── .github/workflows/pages.yml  деплой конструктора на GitHub Pages
-├── CLAUDE.md                    протокол агента для этого репозитория
-├── PROJECT.md                   видение, инварианты, роадмап, журнал решений
-└── .env.example                 какие переменные нужны локально (токен — только в .env, он в .gitignore)
+├── src/
+│   ├── app.css, app.html          токены и разметка документа (manifest, theme-color)
+│   ├── lib/
+│   │   ├── js/                    чистые модули, без Svelte и DOM
+│   │   │   ├── startFields/       поля стартового промпта
+│   │   │   ├── systemFields/      поля системного промпта
+│   │   │   ├── fieldVisibility/   visibleIf: equals / startsWith / includes
+│   │   │   ├── renderPrompt/      условные блоки + подстановка {{KEY}}
+│   │   │   ├── patScopes/         права fine-grained PAT по опциям
+│   │   │   ├── templates/         start.md + system.md (мастер-шаблоны)
+│   │   │   ├── idb/               промис-обёртка IndexedDB
+│   │   │   ├── setFactory/        createSet / patchSet / normalizeSet
+│   │   │   └── slugify/           имя файла из строки
+│   │   └── svelte/
+│   │       ├── state/             generatorState (руны): значения, сеты, черновик
+│   │       ├── ui/                UiButton, UiCard, UiField, UiInput, UiSelect, UiTabs, UiTextarea
+│   │       ├── features/          PromptForm, AccessHints, PromptPreview, SetsPanel
+│   │       ├── widgets/           GeneratorHeader, GeneratorWorkspace
+│   │       └── pages/             GeneratorPage
+│   └── routes/                    +layout (SW), +page → <GeneratorPage />
+├── static/                        CNAME, manifest.webmanifest, sw.js, icons/, favicon.svg
+├── scripts/ai-sync.mjs            .ai/MAP.md + валидация модулей (index.js + schema)
+├── .ai/                           STATE.md, MAP.md, README.md
+├── docs/                          ARCHITECTURE, CONTRIBUTING, DATA, STYLING, TESTING
+├── .github/workflows/pages.yml    ai:sync → check → build → deploy Pages
+├── CLAUDE.md                      протокол агента
+└── PROJECT.md                     видение, инварианты, роадмап, журнал
 ```
-
-## Конструктор промпта
-
-Форма из 8 селектов и 12 текстовых полей → готовый markdown с кнопками «Скопировать» и «Скачать .md».
-
-- **Условные поля.** Деплой по умолчанию — GitHub Pages. При выборе `VPS (…)` появляются поля доступа: хост, пользователь, порт, каталог, способ входа (`SSH-ключ` / `Пароль`); в промпт уходит отдельный блок про VPS вместо блока про Pages.
-- **Доступ к GitHub.** Поля: репозиторий, владелец, имя переменной с токеном, способ доступа (`PAT в .env`, `PAT в Secrets GitHub Actions`, `PAT на сессию`).
-- **Подсказки по правам PAT.** Панель «Права PAT» пересчитывается под настройки: всегда `Contents: Read and write` + `Metadata: Read`; `Pages` и `Workflows` — при деплое на Pages; `Secrets` — при способе через Secrets; `Administration: Read` — для приватного репозитория (опционально). Эти же права попадают в текст промпта.
-- **Условные блоки шаблона**: `{{#if DEPLOY_VPS}}…{{/if}}`, `DEPLOY_PAGES`, `DEPLOY_HOSTED`, `GITHUB_PRIVATE`.
-- Значения формы хранятся в `localStorage` (`syntx-workflow.constructor.v2`).
-
-## Расширение Auto-Relay
-
-`chrome://extensions` → режим разработчика → «Загрузить распакованное расширение» → папка `extension`.
-Открыть чат → иконка расширения → «разрешить здесь» → вставить в поле продолжения `prompts/continue.md` → включить.
-
-Останавливается сама: лимит итераций (40), стоп-слова `STOP_HUMAN` / `РАБОТА ЗАВЕРШЕНА`, ручное выключение. Подробности — в [`extension/README.md`](./extension/README.md).
-
-## Как начать новый проект
-
-```bash
-npx degit HeadMad/syntx-workflow/template my-project
-cd my-project && git init -b main
-```
-
-Заполнить `.env` по `.env.example`, собрать промпт в конструкторе и вставить в чат. Дальше каждая сессия — с `prompts/continue.md`.
 
 ## Команды
 
 ```bash
-npm run ai:sync              # .ai/MAP.md + валидация модулей
-npm run install:constructor  # зависимости конструктора
-npm run check                # svelte-check (0 ошибок, 0 предупреждений)
-npm run build                # сборка конструктора (для Pages: BASE_PATH=/syntx-workflow)
-npm run dev                  # дев-сервер конструктора
+npm install
+npm run dev        # http://localhost:5173
+npm run check      # svelte-check: 0 ошибок / 0 предупреждений
+npm run build      # статика в build/
+npm run preview    # проверка собранной статики
+npm run ai:sync    # .ai/MAP.md + валидация структуры модулей
 ```
+
+## Деплой и домен
+
+- Push в `main` → GitHub Actions: `ai:sync`, `check`, `build`, `deploy-pages`.
+- `static/CNAME` = `syntx.headmad.ru`; в настройках репозитория Pages → custom domain.
+- DNS: `CNAME syntx → headmad.github.io` (уже настроено), затем включить Enforce HTTPS в Settings → Pages.
 
 ## Правила репозитория
 
 - Слои: `js → state → ui → features → widgets → pages → routes`, только вниз, только через `index.js`.
-- Модуль = папка + реализация + `<Name>.schema.json` + `index.js`.
-- Меняешь API — обнови схему в том же коммите; `npm run ai:sync` ловит расхождения структуры.
-- Память обновляется в том же коммите, что и код: `.ai/STATE.md` (≤ 25 строк), `PROJECT.md` (роадмап/журнал).
-- Секреты — только в `.env` (в `.gitignore`), в коммитах и промптах токенов нет.
-
-## Безопасность
-
-- `.env` в `.gitignore`; в репозитории только `.env.example`.
-- Пуш с токеном из окружения:
-
-  ```bash
-  set -a; . ./.env; set +a
-  git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" push origin main
-  ```
-
-- Используй fine-grained PAT на один репозиторий с коротким сроком; права — см. панель в конструкторе.
+- Модуль = папка + реализация + `<Name>.schema.json` + `index.js`; `npm run ai:sync` ловит нарушения.
+- Меняешь публичный API — обнови схему в том же коммите.
+- Память обновляется вместе с кодом: `.ai/STATE.md` (≤ 25 строк), `PROJECT.md` (роадмап/журнал).
+- Секреты — только в `.env` (в `.gitignore`), в репозитории — `.env.example`.
 
 ## Лицензия
 
