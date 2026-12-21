@@ -1,8 +1,8 @@
 <script>
-	let { id = '', value = $bindable(''), rows = 3, placeholder = '' } = $props();
+	let { id = '', value = $bindable(''), rows = 3, placeholder = '', maxlength = null } = $props();
 </script>
 
-<textarea {id} {rows} {placeholder} bind:value></textarea>
+<textarea {id} {rows} {placeholder} maxlength={maxlength ?? undefined} bind:value></textarea>
 
 <style>
 	textarea {

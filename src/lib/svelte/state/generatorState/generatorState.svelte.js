@@ -1,193 +1,285 @@
 import { START_GROUPS, START_SELECTS, START_TEXTS, defaultStartValues } from '$lib/js/startFields/index.js';
-import { SYSTEM_GROUPS, SYSTEM_SELECTS, SYSTEM_TEXTS, defaultSystemValues } from '$lib/js/systemFields/index.js';
 import { visibleOf } from '$lib/js/fieldVisibility/index.js';
 import { renderPrompt, unfilledKeys } from '$lib/js/renderPrompt/index.js';
-import { startTemplate, systemTemplate } from '$lib/js/templates/index.js';
+import { startTemplate } from '$lib/js/templates/index.js';
 import { patScopes, patSummary, patShort } from '$lib/js/patScopes/index.js';
 import { slugify } from '$lib/js/slugify/index.js';
 import { openDb, dbGet, dbGetAll, dbPut, dbDelete } from '$lib/js/idb/index.js';
-import { createSet, patchSet, normalizeSet } from '$lib/js/setFactory/index.js';
+import { SKILLS, SKILL_CATEGORIES, skillsBlock, normalizeCustomSkill } from '$lib/js/skills/index.js';
+import { PRESET_NAMES, presetByName } from '$lib/js/systemPresets/index.js';
+import {
+	SYSTEM_LIMIT,
+	PROMPT_KINDS,
+	defaultSystemValues,
+	newPrompt,
+	newPromptId,
+	clonePrompt,
+	composeSystemPrompt,
+	fitText,
+	maxTextChars
+} from '$lib/js/promptModel/index.js';
+import { newProject, cloneProject, normalizeProject } from '$lib/js/projectModel/index.js';
 
-const KINDS = ['start', 'system'];
-const LEGACY_KEY = 'syntx-workflow.constructor.v2';
-
-/** Стор генератора: два промпта, сеты в IndexedDB, черновик и производные значения. */
+/** Стор: экраны проекты → проект → промпт, навыки, лимит 4000, автосохранение в IndexedDB. */
 class GeneratorState {
-	tab = $state('start');
-	startValues = $state(defaultStartValues());
-	systemValues = $state(defaultSystemValues());
-	sets = $state([]);
-	activeSetId = $state(null);
-	setName = $state('');
+	view = $state('projects');
+	projects = $state([]);
+	activeProjectId = $state(null);
+	projectName = $state('');
+	activePromptId = $state(null);
+	promptName = $state('');
+	promptKind = $state('start');
+	values = $state({});
+	promptSkillIds = $state([]);
+	customSkills = $state([]);
 	ready = $state(false);
+	saving = $state(false);
 	storageError = $state('');
-	copied = $state(false);
 	notice = $state('');
 
+	limit = SYSTEM_LIMIT;
+	kinds = PROMPT_KINDS;
+	startGroups = START_GROUPS;
+	skillCategories = SKILL_CATEGORIES;
+	presetNames = PRESET_NAMES;
+
 	#db = null;
-	#copyTimer = null;
+	#commitTimer = null;
 	#noticeTimer = null;
 
-	values = $derived(this.tab === 'start' ? this.startValues : this.systemValues);
-	groups = $derived(this.tab === 'start' ? START_GROUPS : SYSTEM_GROUPS);
-	selects = $derived(
-		this.tab === 'start' ? visibleOf(START_SELECTS, this.startValues) : visibleOf(SYSTEM_SELECTS, this.systemValues)
+	allSkills = $derived([...SKILLS, ...this.customSkills]);
+	sortedProjects = $derived([...this.projects].sort((a, b) => b.updatedAt - a.updatedAt));
+	activeProject = $derived(this.projects.find((item) => item.id === this.activeProjectId) ?? null);
+	prompts = $derived(this.activeProject?.prompts ?? []);
+
+	startSelects = $derived(visibleOf(START_SELECTS, this.values));
+	startTexts = $derived(visibleOf(START_TEXTS, this.values));
+	scopes = $derived(patScopes(this.values));
+
+	promptSkills = $derived(
+		(this.promptSkillIds ?? []).map((id) => this.allSkills.find((skill) => skill.id === id)).filter(Boolean)
 	);
-	texts = $derived(
-		this.tab === 'start' ? visibleOf(START_TEXTS, this.startValues) : visibleOf(SYSTEM_TEXTS, this.systemValues)
+	skillsNote = $derived(
+		this.promptSkills.length
+			? `Выбрано: ${this.promptSkills.length} · в промпте ${skillsBlock(this.promptSkills).length} симв.`
+			: 'Навыки не выбраны.'
 	);
 
-	startPromptValues = $derived({
-		...this.startValues,
-		GITHUB_PAT_SCOPES: patSummary(this.startValues),
-		GITHUB_PAT_SHORT: patShort(this.startValues)
+	startValues = $derived({
+		...this.values,
+		SKILLS_LIST: skillsBlock(this.promptSkills),
+		GITHUB_PAT_SCOPES: patSummary(this.values),
+		GITHUB_PAT_SHORT: patShort(this.values)
 	});
-	startPrompt = $derived(renderPrompt(startTemplate, this.startPromptValues));
-	startMissing = $derived(unfilledKeys(startTemplate, this.startPromptValues));
-	systemPrompt = $derived(renderPrompt(systemTemplate, this.systemValues));
-	systemMissing = $derived(unfilledKeys(systemTemplate, this.systemValues));
+	startPrompt = $derived(renderPrompt(startTemplate, this.startValues));
+	startMissing = $derived(unfilledKeys(startTemplate, this.startValues));
 
-	currentPrompt = $derived(this.tab === 'start' ? this.startPrompt : this.systemPrompt);
-	missing = $derived(this.tab === 'start' ? this.startMissing : this.systemMissing);
-	scopes = $derived(patScopes(this.startValues));
+	systemResult = $derived(composeSystemPrompt({ values: this.values }, this.promptSkills));
+	systemMaxText = $derived(maxTextChars(this.promptSkills));
 
-	visibleSets = $derived(
-		this.sets.filter((set) => set.kind === this.tab).sort((a, b) => b.updatedAt - a.updatedAt)
-	);
-	activeSet = $derived(this.sets.find((set) => set.id === this.activeSetId) ?? null);
-	dirty = $derived.by(() => {
-		const set = this.activeSet;
-		if (!set || set.kind !== this.tab) return true;
-		return JSON.stringify(set.values) !== JSON.stringify(this.values);
-	});
+	promptText = $derived(this.promptKind === 'system' ? this.systemResult.composed : this.startPrompt);
+	promptMissing = $derived(this.promptKind === 'system' ? [] : this.startMissing);
 
-	/** Открывает IndexedDB, поднимает сеты, черновик и последнюю вкладку. */
+	/** Открывает базу, поднимает проекты и навыки, восстанавливает экран. */
 	async init() {
 		if (this.ready) return;
 		try {
 			this.#db = await openDb();
-			await this.#reloadSets();
-			const draft = await dbGet(this.#db, 'meta', 'draft');
-			const last = await dbGet(this.#db, 'meta', 'last');
-			if (draft?.value) {
-				this.startValues = { ...defaultStartValues(), ...(draft.value.start ?? {}) };
-				this.systemValues = { ...defaultSystemValues(), ...(draft.value.system ?? {}) };
-			}
-			if (last?.value) {
-				if (KINDS.includes(last.value.tab)) this.tab = last.value.tab;
-				if (last.value.activeSetId) this.activeSetId = last.value.activeSetId;
-			}
-			const active = this.activeSet;
-			if (active) {
-				this.#loadInto(active);
-			} else if (!draft?.value && this.sets.length === 0) {
-				await this.#migrateLegacyDraft();
+			await this.#reload();
+			await this.#migrateLegacy();
+			const saved = (await dbGet(this.#db, 'meta', 'ui'))?.value;
+			if (saved?.activeProjectId && this.projects.some((item) => item.id === saved.activeProjectId)) {
+				this.activeProjectId = saved.activeProjectId;
+				this.projectName = this.activeProject.name;
+				this.view = 'project';
+				if (saved.activePromptId && this.prompts.some((item) => item.id === saved.activePromptId)) {
+					this.openPrompt(saved.activePromptId);
+				}
 			}
 		} catch {
-			this.storageError = 'IndexedDB недоступен: сеты не сохранятся после перезагрузки.';
+			this.storageError = 'IndexedDB недоступен: проекты не сохранятся после перезагрузки.';
 		}
 		this.ready = true;
 	}
 
-	/** Сохраняет черновик обоих промптов и последнее положение (вызывается из $effect). */
-	persist() {
-		if (!this.ready || !this.#db) return;
-		const draft = {
-			start: { ...this.startValues },
-			system: { ...this.systemValues }
-		};
-		const last = { tab: this.tab, activeSetId: this.activeSetId };
-		dbPut(this.#db, 'meta', { key: 'draft', value: draft }).catch(() => {});
-		dbPut(this.#db, 'meta', { key: 'last', value: last }).catch(() => {});
+	/** Открывает проект (список промптов). */
+	openProject(id) {
+		const project = this.projects.find((item) => item.id === id);
+		if (!project) return;
+		this.#flush();
+		this.activeProjectId = id;
+		this.projectName = project.name;
+		this.activePromptId = null;
+		this.view = 'project';
+		this.#persistUi();
 	}
 
-	/** Показывает короткое уведомление на пару секунд. */
-	flash(message) {
-		this.notice = message;
-		clearTimeout(this.#noticeTimer);
-		this.#noticeTimer = setTimeout(() => (this.notice = ''), 2400);
+	/** Назад к списку проектов. */
+	backToProjects() {
+		this.#flush();
+		this.activeProjectId = null;
+		this.activePromptId = null;
+		this.view = 'projects';
+		this.#persistUi();
 	}
 
-	/** Переключает вкладку: стартовый или системный промпт. */
-	switchTab(tab) {
-		if (!KINDS.includes(tab) || tab === this.tab) return;
-		this.tab = tab;
-		this.activeSetId = null;
-		this.setName = '';
+	/** Создаёт проект и открывает его. */
+	async createProject(name) {
+		const project = newProject({ name });
+		this.projects = [...this.projects, project];
+		await this.#put('projects', project);
+		this.openProject(project.id);
+		this.flash('Проект создан');
 	}
 
-	/** Новый черновик текущей вкладки: сбрасывает значения и отвязывает сет. */
-	newSet() {
-		this.activeSetId = null;
-		this.setName = '';
-		if (this.tab === 'start') this.startValues = defaultStartValues();
-		else this.systemValues = defaultSystemValues();
+	/** Удаляет проект. */
+	async deleteProject(id) {
+		const project = this.projects.find((item) => item.id === id);
+		if (!project) return;
+		this.projects = this.projects.filter((item) => item.id !== id);
+		if (this.activeProjectId === id) this.backToProjects();
+		if (this.#db) await dbDelete(this.#db, 'projects', id);
+		this.flash(`Проект «${project.name}» удалён`);
 	}
 
-	/** Сбрасывает поля текущей вкладки к дефолтам. */
-	resetCurrent() {
-		this.newSet();
-		this.flash('Значения сброшены');
+	/** Дублирует проект. */
+	async duplicateProject(id) {
+		const project = this.projects.find((item) => item.id === id);
+		if (!project) return;
+		const copy = cloneProject(project);
+		this.projects = [...this.projects, copy];
+		await this.#put('projects', copy);
+		this.flash('Копия проекта создана');
 	}
 
-	/** Загружает сет в форму и открывает его вкладку. */
-	selectSet(id) {
-		const set = this.sets.find((item) => item.id === id);
-		if (!set) return;
-		this.tab = set.kind;
-		this.activeSetId = set.id;
-		this.#loadInto(set);
+	/** Переименование проекта. */
+	renameProject(name) {
+		const project = this.activeProject;
+		const clean = String(name ?? '').trim();
+		if (!project || !clean) return;
+		project.name = clean;
+		this.projectName = clean;
+		project.updatedAt = Date.now();
+		this.#saveNow();
 	}
 
-	/** Создаёт сет или обновляет активный. */
-	async saveSet() {
-		if (!this.#db) return;
-		const existing = this.activeSet?.kind === this.tab ? this.activeSet : null;
-		if (existing) {
-			const updated = patchSet(existing, {
-				name: (this.setName || existing.name).trim(),
-				values: { ...this.values }
-			});
-			await dbPut(this.#db, 'sets', updated);
-			this.activeSetId = updated.id;
-			this.setName = updated.name;
-			await this.#reloadSets();
-			this.flash('Сет обновлён');
+	/** Создаёт промпт выбранного типа и открывает его. */
+	createPrompt({ name, kind }) {
+		const clean = String(name ?? '').trim();
+		const project = this.activeProject;
+		if (!clean || !project) return;
+		const prompt = newPrompt({
+			name: clean,
+			kind: kind === 'system' ? 'system' : 'start',
+			values: kind === 'system' ? defaultSystemValues() : defaultStartValues()
+		});
+		project.prompts.push(prompt);
+		project.updatedAt = Date.now();
+		this.#saveNow();
+		this.openPrompt(prompt.id);
+	}
+
+	/** Открывает промпт в редакторе. */
+	openPrompt(id) {
+		const prompt = this.prompts.find((item) => item.id === id);
+		if (!prompt) return;
+		this.#flush();
+		this.activePromptId = id;
+		this.promptKind = prompt.kind;
+		this.promptName = prompt.name;
+		this.values =
+			prompt.kind === 'system'
+				? { ...defaultSystemValues(), ...prompt.values }
+				: { ...defaultStartValues(), ...prompt.values };
+		this.promptSkillIds = [...prompt.skillIds];
+		this.view = 'prompt';
+		this.#persistUi();
+	}
+
+	/** Назад к списку промптов проекта. */
+	backToProject() {
+		this.#flush();
+		this.activePromptId = null;
+		this.view = 'project';
+		this.#persistUi();
+	}
+
+	/** Удаляет промпт. */
+	deletePrompt(id) {
+		const project = this.activeProject;
+		const prompt = project?.prompts.find((item) => item.id === id);
+		if (!project || !prompt) return;
+		project.prompts = project.prompts.filter((item) => item.id !== id);
+		project.updatedAt = Date.now();
+		if (this.activePromptId === id) this.backToProject();
+		this.#saveNow();
+		this.flash(`Промпт «${prompt.name}» удалён`);
+	}
+
+	/** Дублирует промпт. */
+	duplicatePrompt(id) {
+		const project = this.activeProject;
+		const source = project?.prompts.find((item) => item.id === id);
+		if (!project || !source) return;
+		project.prompts.push(clonePrompt(source));
+		project.updatedAt = Date.now();
+		this.#saveNow();
+		this.flash('Промпт продублирован');
+	}
+
+	/** Включает/выключает навык у текущего промпта (с проверкой лимита 4000). */
+	toggleSkill(id) {
+		if (this.promptSkillIds.includes(id)) {
+			this.promptSkillIds = this.promptSkillIds.filter((item) => item !== id);
 			return;
 		}
-		const created = createSet({ name: this.setName, kind: this.tab, values: { ...this.values } });
-		await dbPut(this.#db, 'sets', created);
-		this.activeSetId = created.id;
-		this.setName = created.name;
-		await this.#reloadSets();
-		this.flash('Сет сохранён');
+		const nextIds = [...this.promptSkillIds, id];
+		const nextSkills = nextIds.map((item) => this.allSkills.find((skill) => skill.id === item)).filter(Boolean);
+		if (this.promptKind === 'system') {
+			const check = composeSystemPrompt({ values: this.values }, nextSkills);
+			if (check.over) {
+				this.flash(`Не хватает ${check.total - check.limit} симв. — сократи текст`);
+				return;
+			}
+		}
+		this.promptSkillIds = nextIds;
 	}
 
-	/** Удаляет сет по id. */
-	async deleteSet(id) {
-		if (!this.#db) return;
-		const set = this.sets.find((item) => item.id === id);
-		if (!set) return;
-		await dbDelete(this.#db, 'sets', id);
-		if (this.activeSetId === id) this.activeSetId = null;
-		await this.#reloadSets();
-		this.flash(`Сет «${set.name}» удалён`);
+	/** Подставляет базовый системный промпт в текст (с учётом лимита и навыков). */
+	applyPreset(name) {
+		if (this.promptKind !== 'system') return;
+		const preset = presetByName(name);
+		if (!preset) {
+			this.values = { ...this.values, PRESET: name };
+			return;
+		}
+		const fitted = fitText(preset.text, this.promptSkills);
+		this.values = { ...this.values, PRESET: name, TEXT: fitted };
+		this.flash(fitted.length < preset.text.length ? 'Базовый промпт сокращён под лимит 4000' : 'Базовый промпт применён');
 	}
 
-	/** Дублирует сет с пометкой «копия». */
-	async duplicateSet(id) {
-		if (!this.#db) return;
-		const set = this.sets.find((item) => item.id === id);
-		if (!set) return;
-		const copy = createSet({ name: `${set.name} (копия)`, kind: set.kind, values: set.values });
-		await dbPut(this.#db, 'sets', copy);
-		await this.#reloadSets();
-		this.flash('Копия создана');
+	/** Добавляет свой навык. */
+	async addCustomSkill(raw) {
+		const skill = normalizeCustomSkill(raw);
+		if (!skill) {
+			this.flash('Нужны название и выжимка навыка');
+			return null;
+		}
+		this.customSkills = [...this.customSkills, skill];
+		await this.#put('skills', skill);
+		this.flash(`Навык «${skill.name}» добавлен`);
+		return skill.id;
 	}
 
-	/** Копирует текущий промпт в буфер обмена. */
-	async copyPrompt() {
-		const text = this.currentPrompt;
+	/** Удаляет свой навык. */
+	async deleteCustomSkill(id) {
+		this.customSkills = this.customSkills.filter((skill) => skill.id !== id);
+		this.promptSkillIds = this.promptSkillIds.filter((item) => item !== id);
+		if (this.#db) await dbDelete(this.#db, 'skills', id);
+	}
+
+	/** Копирует текст в буфер. */
+	async copy(text) {
 		try {
 			await navigator.clipboard.writeText(text);
 		} catch {
@@ -200,93 +292,175 @@ class GeneratorState {
 			document.execCommand('copy');
 			area.remove();
 		}
-		this.copied = true;
-		clearTimeout(this.#copyTimer);
-		this.#copyTimer = setTimeout(() => (this.copied = false), 1800);
+		this.flash('Скопировано в буфер');
 	}
 
-	/** Скачивает текущий промпт файлом .md. */
-	downloadPrompt() {
-		const base = slugify(this.setName || this.activeSet?.name || this.tab);
-		const suffix = this.tab === 'start' ? '-start-prompt.md' : '-system-prompt.md';
-		const blob = new Blob([this.currentPrompt], { type: 'text/markdown;charset=utf-8' });
+	/** Скачивает текст файлом. */
+	download(text, filename) {
+		const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement('a');
 		link.href = url;
-		link.download = base + suffix;
+		link.download = filename;
 		link.click();
 		URL.revokeObjectURL(url);
 	}
 
-	/** Экспортирует все сеты в JSON-файл. */
-	exportSets() {
+	/** Имя файла: slug + суффикс. */
+	filenameFor(base, suffix) {
+		return slugify(base || 'prompt') + suffix;
+	}
+
+	/** Экспорт всех проектов и своих навыков. */
+	exportAll() {
 		const payload = {
 			app: 'syntx-start-prompt',
-			version: 1,
-			exportedAt: new Date().toISOString(),
-			sets: this.sets
+			version: 2,
+			projects: $state.snapshot(this.projects),
+			skills: $state.snapshot(this.customSkills)
 		};
 		const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement('a');
 		link.href = url;
-		link.download = 'syntx-sets.json';
+		link.download = 'syntx-projects.json';
 		link.click();
 		URL.revokeObjectURL(url);
 	}
 
-	/** Импортирует сеты из JSON-файла (объект с полем sets или просто массив). */
-	async importSets(file) {
-		if (!file || !this.#db) return;
+	/** Импорт проектов и навыков из JSON. */
+	async importAll(file) {
+		if (!file) return;
 		try {
 			const parsed = JSON.parse(await file.text());
-			const raw = Array.isArray(parsed) ? parsed : parsed?.sets;
-			if (!Array.isArray(raw)) throw new Error('bad format');
-			let count = 0;
-			for (const item of raw) {
-				const set = normalizeSet(item);
-				if (!set) continue;
-				await dbPut(this.#db, 'sets', set);
-				count += 1;
+			const rawProjects = Array.isArray(parsed) ? parsed : parsed?.projects;
+			const rawSkills = Array.isArray(parsed?.skills) ? parsed.skills : [];
+			let projects = 0;
+			let skills = 0;
+			for (const item of Array.isArray(rawProjects) ? rawProjects : []) {
+				const project = normalizeProject(item);
+				if (!project) continue;
+				this.projects = [...this.projects, project];
+				await this.#put('projects', project);
+				projects += 1;
 			}
-			if (!count) throw new Error('empty');
-			await this.#reloadSets();
-			this.flash(`Импортировано сетов: ${count}`);
+			for (const item of rawSkills) {
+				const skill = normalizeCustomSkill(item);
+				if (!skill || this.customSkills.some((existing) => existing.id === skill.id)) continue;
+				this.customSkills = [...this.customSkills, skill];
+				await this.#put('skills', skill);
+				skills += 1;
+			}
+			this.flash(`Импортировано: проектов — ${projects}, навыков — ${skills}`);
 		} catch {
-			this.flash('Не удалось импортировать: нужен JSON с массивом sets');
+			this.flash('Не удалось импортировать JSON');
 		}
 	}
 
-	#loadInto(set) {
-		this.setName = set.name;
-		if (set.kind === 'start') this.startValues = { ...defaultStartValues(), ...set.values };
-		else this.systemValues = { ...defaultSystemValues(), ...set.values };
+	/** Короткое уведомление. */
+	flash(message) {
+		this.notice = message;
+		clearTimeout(this.#noticeTimer);
+		this.#noticeTimer = setTimeout(() => (this.notice = ''), 2600);
 	}
 
-	async #reloadSets() {
-		const raw = await dbGetAll(this.#db, 'sets');
-		this.sets = raw.map(normalizeSet).filter(Boolean);
+	/** Следит за черновиком промпта (вызывается из $effect). */
+	trackDraft() {
+		if (!this.ready || this.view !== 'prompt' || !this.activePromptId) return;
+		JSON.stringify([this.promptName, this.values, this.promptSkillIds]);
+		this.#scheduleCommit();
 	}
 
-	/** Одноразовая миграция значений из localStorage старой версии конструктора. */
-	async #migrateLegacyDraft() {
-		if (typeof localStorage === 'undefined') return;
-		let parsed = null;
+	/** Переносит черновик в проект и пишет в IndexedDB. */
+	commitDraft() {
+		const project = this.activeProject;
+		if (!project || !this.activePromptId) return;
+		const now = Date.now();
+		const index = project.prompts.findIndex((item) => item.id === this.activePromptId);
+		const prev = index >= 0 ? project.prompts[index] : null;
+		const next = {
+			id: this.activePromptId,
+			name: this.promptName.trim() || prev?.name || 'Промпт',
+			kind: this.promptKind,
+			values: { ...this.values },
+			skillIds: [...this.promptSkillIds],
+			createdAt: prev?.createdAt ?? now,
+			updatedAt: now
+		};
+		if (index >= 0) project.prompts[index] = next;
+		else project.prompts.push(next);
+		project.updatedAt = now;
+		this.#saveNow();
+	}
+
+	#scheduleCommit() {
+		this.saving = true;
+		clearTimeout(this.#commitTimer);
+		this.#commitTimer = setTimeout(() => {
+			this.commitDraft();
+			this.saving = false;
+		}, 350);
+	}
+
+	#saveNow() {
+		const project = this.activeProject;
+		if (!project || !this.#db) return;
+		dbPut(this.#db, 'projects', $state.snapshot(project)).catch(() => {
+			this.storageError = 'Не удалось сохранить проект в IndexedDB.';
+		});
+	}
+
+	#flush() {
+		clearTimeout(this.#commitTimer);
+		this.saving = false;
+		if (this.activePromptId) this.commitDraft();
+	}
+
+	#persistUi() {
+		if (!this.#db) return;
+		dbPut(this.#db, 'meta', {
+			key: 'ui',
+			value: { activeProjectId: this.activeProjectId, activePromptId: this.activePromptId }
+		}).catch(() => {});
+	}
+
+	async #put(store, value) {
+		if (!this.#db) return;
+		await dbPut(this.#db, store, $state.snapshot(value));
+	}
+
+	async #reload() {
+		const projects = await dbGetAll(this.#db, 'projects');
+		this.projects = projects.map(normalizeProject).filter(Boolean);
+		const skills = await dbGetAll(this.#db, 'skills');
+		this.customSkills = skills.map(normalizeCustomSkill).filter(Boolean);
+	}
+
+	/** Одноразовая миграция: сеты v1 → проекты. */
+	async #migrateLegacy() {
+		if (!this.#db) return;
+		if ((await dbGet(this.#db, 'meta', 'legacyMigrated'))?.value) return;
+		let sets = [];
 		try {
-			const raw = localStorage.getItem(LEGACY_KEY);
-			if (raw) parsed = JSON.parse(raw);
+			sets = await dbGetAll(this.#db, 'sets');
 		} catch {
-			return;
+			sets = [];
 		}
-		if (!parsed || typeof parsed !== 'object') return;
-		const values = { ...defaultStartValues(), ...parsed };
-		const set = createSet({ name: 'Импорт из старой версии', kind: 'start', values });
-		await dbPut(this.#db, 'sets', set);
-		await this.#reloadSets();
-		this.tab = 'start';
-		this.activeSetId = set.id;
-		this.startValues = values;
-		this.setName = set.name;
+		for (const raw of sets) {
+			const project = newProject({ name: raw.name || 'Импорт из старой версии' });
+			project.prompts.push({
+				id: newPromptId(),
+				name: raw.name || (raw.kind === 'system' ? 'Системный промпт' : 'Стартовый промпт'),
+				kind: raw.kind === 'system' ? 'system' : 'start',
+				values: raw.values ?? {},
+				skillIds: [],
+				createdAt: Date.now(),
+				updatedAt: Date.now()
+			});
+			this.projects = [...this.projects, project];
+			await this.#put('projects', project);
+		}
+		await dbPut(this.#db, 'meta', { key: 'legacyMigrated', value: true });
 	}
 }
 

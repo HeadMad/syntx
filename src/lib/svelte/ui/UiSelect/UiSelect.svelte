@@ -1,10 +1,19 @@
 <script>
-	let { id = '', value = $bindable(''), options = [] } = $props();
+	let { id = '', value = $bindable(''), options = [], onchange = null } = $props();
+
+	const items = $derived(
+		options.map((option) => (typeof option === 'string' ? { value: option, label: option } : option))
+	);
+
+	function handle(event) {
+		value = event.currentTarget.value;
+		onchange?.(value);
+	}
 </script>
 
-<select {id} bind:value>
-	{#each options as option (option)}
-		<option value={option}>{option}</option>
+<select {id} {value} onchange={handle}>
+	{#each items as item (item.value)}
+		<option value={item.value}>{item.label}</option>
 	{/each}
 </select>
 

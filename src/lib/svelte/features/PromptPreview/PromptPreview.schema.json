@@ -1,8 +1,14 @@
 {
 	"name": "PromptPreview",
-	"type": "feature",
+	"type": "component",
 	"svelteVersion": 5,
-	"description": "Превью текущего промпта со счётчиком, предупреждением о пустых полях и копированием",
+	"description": "Превью готового промпта: счётчик, незаполненные поля, копирование и скачивание .md",
 	"imports": ["UiCard", "UiButton"],
-	"props": [{ "name": "state", "type": "GeneratorState", "required": true }]
+	"props": [
+		{ "name": "title", "type": "string", "required": false, "defaultValue": "'Готовый промпт'" },
+		{ "name": "text", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "missing", "type": "string[]", "required": false, "defaultValue": "[]" },
+		{ "name": "oncopy", "type": "function|null", "required": false, "defaultValue": "null" },
+		{ "name": "ondownload", "type": "function|null", "required": false, "defaultValue": "null" }
+	]
 }

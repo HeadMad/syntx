@@ -1,1 +1,1 @@
-export { startTemplate, systemTemplate, default } from './templates.js';
+export { startTemplate, default } from './templates.js';

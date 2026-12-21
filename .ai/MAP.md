@@ -2,36 +2,42 @@
 
 ## src/lib/js/
 - `fieldVisibility/` (`fieldVisibility.js`) — Фильтрует поля формы по условиям visibleIf: equals, startsWith, includes
-- `idb/` (`idb.js`) — Промис-обёртка IndexedDB: открытие базы и операции get/getAll/put/delete
+- `idb/` (`idb.js`) — Обёртка IndexedDB v2: проекты, свои навыки и мета (get/getAll/put/delete)
 - `patScopes/` (`patScopes.js`) — Считает права fine-grained PAT по выбранным опциям: деплой, доступ, видимость
-- `renderPrompt/` (`renderPrompt.js`) — Рендер промпта из шаблона: условные блоки по флагам и подстановка плейсхолдеров
-- `setFactory/` (`setFactory.js`) — Создание, патч и нормализация сетов промптов (id, вид, значения, метки времени)
+- `projectModel/` (`projectModel.js`) — Проект: имя и список промптов; фабрика, клонирование, нормализация
+- `promptModel/` (`promptModel.js`) — Промпт проекта: фабрика, нормализация, лимит 4000 и сборка системного промпта
+- `renderPrompt/` (`renderPrompt.js`) — Рендер промпта из шаблона: условные блоки по флагам (включая HAS_SKILLS)
+- `skills/` (`skills.js`) — Каталог навыков с выжимками и сборка раздела «## Навыки» для промптов
 - `slugify/` (`slugify.js`) — Преобразует строку в безопасное имя файла (slug)
 - `startFields/` (`startFields.js`) — Поля генератора стартового промпта: группы, селекты, тексты и дефолты
-- `systemFields/` (`systemFields.js`) — Поля генератора системного промпта: группы, селекты, тексты и дефолты
-- `templates/` (`templates.js`) — Мастер-шаблоны промптов: стартовый для агента и системный для модели
+- `systemPresets/` (`systemPresets.js`) — Базовые системные промпты из presets.md: краткое руководство, куда входить
+- `templates/` (`templates.js`) — Мастер-шаблон стартового промпта (start.md) с условными блоками и плейсхолдерами
 
 ## src/lib/svelte/state/
-- `generatorState/` (`generatorState.svelte.js`) — Стор генератора: два промпта, сеты в IndexedDB, черновик, производные промпты
+- `generatorState/` (`generatorState.svelte.js`) — Стор: экраны проекты → проект → промпт, навыки, лимит 4000, автосохранение
 
 ## src/lib/svelte/ui/
+- `UiBrand/` (`UiBrand.svelte`) — App header with logo, title and subtitle
 - `UiButton/` (`UiButton.svelte`) — Кнопка с вариантами primary/ghost и слотом содержимого
 - `UiCard/` (`UiCard.svelte`) — Карточка-секция с необязательным заголовком и слотом содержимого
 - `UiField/` (`UiField.svelte`) — Обёртка поля формы: подпись, подсказка и слот контрола
 - `UiInput/` (`UiInput.svelte`) — Однострочное текстовое поле с bindable-значением
-- `UiSelect/` (`UiSelect.svelte`) — Выпадающий список с bindable-значением и списком опций
-- `UiTabs/` (`UiTabs.svelte`) — Переключатель вкладок: список {id,label}, активное значение и колбэк onchange
-- `UiTextarea/` (`UiTextarea.svelte`) — Многострочное текстовое поле с bindable-значением
+- `UiSelect/` (`UiSelect.svelte`) — Select with string or {value,label} options and change callback
+- `UiTextarea/` (`UiTextarea.svelte`) — Textarea with optional maxlength and bindable value
 
 ## src/lib/svelte/features/
 - `AccessHints/` (`AccessHints.svelte`) — Панель подсказок: какие права выдать fine-grained PAT под выбранные опции
+- `ProjectList/` (`ProjectList.svelte`) — Список проектов с кнопкой добавления, дублированием, удалением
 - `PromptForm/` (`PromptForm.svelte`) — Универсальная форма генератора: группы полей из каталога, биндинг к объекту
-- `PromptPreview/` (`PromptPreview.svelte`) — Превью текущего промпта со счётчиком, предупреждением о пустых полях
-- `SetsPanel/` (`SetsPanel.svelte`) — Сайдбар сетов: название, сохранение, список
+- `PromptList/` (`PromptList.svelte`) — Список промптов проекта с типом (стартовый/системный), созданием, дублированием
+- `PromptPreview/` (`PromptPreview.svelte`) — Превью готового промпта: счётчик, незаполненные поля, копирование и скачивание
+- `SkillsPicker/` (`SkillsPicker.svelte`) — Выбор навыков по категориям, счётчик выбранных и добавление своего навыка
+- `SystemPromptForm/` (`SystemPromptForm.svelte`) — Форма системного промпта: базовый промпт, textarea с лимитом и счётчиком
 
 ## src/lib/svelte/widgets/
-- `GeneratorHeader/` (`GeneratorHeader.svelte`) — Шапка генератора: бренд, переключатель вида промпта и ссылка на репозиторий
-- `GeneratorWorkspace/` (`GeneratorWorkspace.svelte`) — Рабочая область генератора: сеты слева, форма с подсказками PAT в центре
+- `ScreenHeader/` (`ScreenHeader.svelte`) — Шапка экрана: кнопка «Назад», редактируемое название, бейдж типа и статус
 
 ## src/lib/svelte/pages/
-- `GeneratorPage/` (`GeneratorPage.svelte`) — Экран генератора целиком: шапка с вкладками, рабочая область и подвал
+- `ProjectPage/` (`ProjectPage.svelte`) — Экран проекта: список промптов, создание промпта с выбором типа
+- `ProjectsPage/` (`ProjectsPage.svelte`) — Главный экран: список проектов и кнопка добавить проект
+- `PromptPage/` (`PromptPage.svelte`) — Экран промпта: форма по типу (стартовый/системный), навыки и превью с лимитом

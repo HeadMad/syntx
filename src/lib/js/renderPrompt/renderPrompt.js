@@ -1,18 +1,17 @@
-/** Подстановка значений в шаблон промпта: условные блоки {{#if FLAG}}…{{/if}} и плейсхолдеры {{KEY}}. */
+/** Подстановка значений в шаблон промпта: блоки {{#if FLAG}}…{{/if}} и плейсхолдеры {{KEY}}. */
 
 const BLOCK = /\{\{#if ([A-Z0-9_]+)\}\}([\s\S]*?)\{\{\/if\}\}/g;
 const PLACEHOLDER = /\{\{([A-Z0-9_]+)\}\}/g;
 
-/** Флаги условий для условных блоков шаблонов, вычисляются из значений формы. */
+/** Флаги условных блоков шаблонов по значениям формы. */
 export function promptFlags(values) {
 	const deploy = String(values.DEPLOY ?? '');
-	const examples = String(values.MODEL_EXAMPLES ?? '').trim();
 	return {
 		DEPLOY_PAGES: deploy.startsWith('GitHub Pages'),
 		DEPLOY_VPS: deploy.startsWith('VPS'),
 		DEPLOY_HOSTED: deploy === 'Vercel' || deploy === 'Netlify',
 		GITHUB_PRIVATE: String(values.VISIBILITY ?? '').startsWith('Приватный'),
-		MODEL_EXAMPLES: examples !== '' && examples !== '—'
+		HAS_SKILLS: String(values.SKILLS_LIST ?? '').trim() !== ''
 	};
 }
 
@@ -20,7 +19,7 @@ function resolveBlocks(template, flags) {
 	return template.replace(BLOCK, (_, key, body) => (flags[key] ? body : ''));
 }
 
-/** Возвращает текст шаблона: активные условные блоки оставлены, {{KEY}} заменены значениями. */
+/** Текст шаблона с активными блоками и подставленными значениями. */
 export function renderPrompt(template, values) {
 	const active = resolveBlocks(template, promptFlags(values));
 	return active.replace(PLACEHOLDER, (_, key) => {
@@ -29,7 +28,7 @@ export function renderPrompt(template, values) {
 	});
 }
 
-/** Список плейсхолдеров активных блоков шаблона, для которых не задано непустое значение. */
+/** Плейсхолдеры активных блоков без непустого значения. */
 export function unfilledKeys(template, values) {
 	const active = resolveBlocks(template, promptFlags(values));
 	const missing = new Set();

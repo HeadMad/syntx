@@ -1,0 +1,15 @@
+{
+	"name": "SystemPromptForm",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Форма системного промпта: базовый промпт, textarea с лимитом и счётчиком символов",
+	"imports": ["UiCard", "UiField", "UiSelect", "UiTextarea"],
+	"props": [
+		{ "name": "values", "type": "{PRESET:string;TEXT:string}", "required": false, "defaultValue": "{}", "isBindable": true },
+		{ "name": "presetNames", "type": "string[]", "required": false, "defaultValue": "[]" },
+		{ "name": "limit", "type": "number", "required": false, "defaultValue": 4000 },
+		{ "name": "maxText", "type": "number", "required": false, "defaultValue": 4000 },
+		{ "name": "total", "type": "number", "required": false, "defaultValue": 0 },
+		{ "name": "onpreset", "type": "function|null", "required": false, "defaultValue": "null" }
+	]
+}

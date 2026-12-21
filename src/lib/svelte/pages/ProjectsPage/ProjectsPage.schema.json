@@ -1,0 +1,8 @@
+{
+	"name": "ProjectsPage",
+	"type": "page",
+	"svelteVersion": 5,
+	"description": "Главный экран: список проектов и кнопка добавить проект",
+	"imports": ["generatorState", "UiBrand", "ProjectList"],
+	"props": []
+}

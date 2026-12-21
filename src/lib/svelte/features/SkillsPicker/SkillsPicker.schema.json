@@ -1,0 +1,16 @@
+{
+	"name": "SkillsPicker",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Выбор навыков по категориям, счётчик выбранных и добавление своего навыка",
+	"imports": ["UiCard", "UiButton", "UiInput", "UiTextarea"],
+	"props": [
+		{ "name": "skills", "type": "Skill[]", "required": false, "defaultValue": "[]" },
+		{ "name": "categories", "type": "{id:string;title:string}[]", "required": false, "defaultValue": "[]" },
+		{ "name": "selected", "type": "string[]", "required": false, "defaultValue": "[]" },
+		{ "name": "note", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "ontoggle", "type": "function|null", "required": false, "defaultValue": "null" },
+		{ "name": "oncreate", "type": "function|null", "required": false, "defaultValue": "null" },
+		{ "name": "ondeletecustom", "type": "function|null", "required": false, "defaultValue": "null" }
+	]
+}

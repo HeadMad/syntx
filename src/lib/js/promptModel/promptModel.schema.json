@@ -1,0 +1,7 @@
+{
+	"name": "promptModel",
+	"type": "utility",
+	"description": "Промпт проекта: фабрика, нормализация, лимит 4000 и сборка системного промпта с навыками",
+	"imports": ["skills", "systemPresets"],
+	"exports": ["SYSTEM_LIMIT", "PROMPT_KINDS", "defaultSystemValues", "newPromptId", "newPrompt", "normalizePrompt", "clonePrompt", "maxTextChars", "composeSystemPrompt", "fitText", "legacySystemText"]
+}

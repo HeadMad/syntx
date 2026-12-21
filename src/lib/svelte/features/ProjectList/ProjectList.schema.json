@@ -1,0 +1,16 @@
+{
+	"name": "ProjectList",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Список проектов с кнопкой добавления, дублированием, удалением и экспортом/импортом JSON",
+	"imports": ["UiCard", "UiInput", "UiButton"],
+	"props": [
+		{ "name": "projects", "type": "Project[]", "required": false, "defaultValue": "[]" },
+		{ "name": "oncreate", "type": "function|null", "required": false, "defaultValue": "null" },
+		{ "name": "onopen", "type": "function|null", "required": false, "defaultValue": "null" },
+		{ "name": "onduplicate", "type": "function|null", "required": false, "defaultValue": "null" },
+		{ "name": "ondelete", "type": "function|null", "required": false, "defaultValue": "null" },
+		{ "name": "onexport", "type": "function|null", "required": false, "defaultValue": "null" },
+		{ "name": "onimport", "type": "function|null", "required": false, "defaultValue": "null" }
+	]
+}

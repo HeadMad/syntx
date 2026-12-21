@@ -1,0 +1,7 @@
+{
+	"name": "skills",
+	"type": "data",
+	"description": "Каталог навыков с выжимками и сборка раздела «## Навыки» для промптов",
+	"imports": [],
+	"exports": ["SKILL_CATEGORIES", "SKILLS", "skillLine", "skillsBlock", "skillsSection", "newSkillId", "normalizeCustomSkill"]
+}

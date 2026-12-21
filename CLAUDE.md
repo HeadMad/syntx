@@ -22,7 +22,7 @@
 ## 2. Что лежит в репозитории
 
 - `src/` — генератор промптов (SvelteKit, статика, PWA).
-- `src/lib/js/` — `startFields`, `systemFields`, `fieldVisibility`, `renderPrompt`, `patScopes`, `templates`, `idb`, `setFactory`, `slugify`.
+- `src/lib/js/` — `startFields`, `fieldVisibility`, `renderPrompt`, `patScopes`, `templates`, `idb`, `skills`, `systemPresets`, `promptModel`, `projectModel`, `slugify`.
 - `src/lib/svelte/` — `generatorState` + UI-слои.
 - `static/` — `CNAME`, `manifest.webmanifest`, `sw.js`, `icons/`, `favicon.svg`.
 - `scripts/ai-sync.mjs` — генератор `.ai/MAP.md` и валидатор модулей.
@@ -35,7 +35,8 @@
 - Соседи по слою друг друга не импортируют (общий код — в модуль ниже).
 - Каждый модуль: папка + реализация + `<Name>.schema.json` + `index.js`.
 - Меняешь публичный API — обнови схему в том же коммите.
-- Ключи `{{KEY}}` в шаблоне должны совпадать с `key` полей в каталоге (`startFields` / `systemFields`).
+- Ключи `{{KEY}}` в шаблоне должны совпадать с `key` полей в каталоге (`startFields`); `{{SKILLS_LIST}}` — выжимки навыков.
+- Модули `js` могут импортировать друг друга (чистые функции), но не Svelte.
 
 ## 4. Правила стека
 

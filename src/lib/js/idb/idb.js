@@ -1,10 +1,10 @@
-/** Обёртка над IndexedDB: открытие БД и промис-операции get / getAll / put / delete. */
+/** Обёртка над IndexedDB v2: проекты, свои навыки и мета (старый стор sets остаётся для миграции). */
 
 const DB_NAME = 'syntx-start-prompt';
-const DB_VERSION = 1;
-const STORE_KEYS = { sets: 'id', meta: 'key' };
+const DB_VERSION = 2;
+const STORE_KEYS = { projects: 'id', skills: 'id', meta: 'key', sets: 'id' };
 
-/** Открывает (и при необходимости создаёт) базу с хранилищами sets и meta. */
+/** Открывает базу и создаёт недостающие хранилища. */
 export function openDb() {
 	return new Promise((resolve, reject) => {
 		if (typeof indexedDB === 'undefined') {

@@ -1,98 +1,63 @@
 # Syntx Start Prompt
 
-Генератор промптов для работы с ИИ: **стартовый промпт** для агента-разработчика и **системный промпт** для модели. Собираешь поля → получаешь готовый markdown → сохраняешь конфигурацию как **сет**.
+Офлайн-приложение в браузере для работы с промптами ИИ: **проекты → промпты → навыки**. В проекте живут стартовые промпты (большой бриф для агента) и системные промпты (роль и правила для модели); к любому промпту подключаются навыки (skills), которые попадают в текст краткой выжимкой.
 
 - 🌐 Домен: <https://syntx.headmad.ru>
 - 📦 Репозиторий: <https://github.com/HeadMad/syntx-start-prompt>
 - 📱 PWA: ставится на рабочий стол, работает офлайн
 - 🗄️ Данные: IndexedDB браузера (без сервера, ничего не уходит наружу)
 
-## Что умеет
+## Экраны
 
-**Два генератора во вкладках**
+| Экран | Что там |
+|-------|---------|
+| Главная | Список проектов, «+ Добавить проект», дублирование, удаление, экспорт/импорт JSON |
+| Проект | Список промптов с пометкой типа (Стартовый / Системный), «+ Добавить промпт» → название + тип |
+| Промпт | Форма по типу, выбор навыков, готовый текст с копированием и скачиванием `.md` |
 
-| Вкладка | Что собирает | Особенности |
-|---------|--------------|-------------|
-| Стартовый промпт | большой бриф для агента: слои, `.ai/`, протокол, деплой | селекты стека/сборки/деплоя, поля доступа к GitHub и VPS (появляются по условию), подсказки по правам PAT |
-| Системный промпт | system prompt для модели: роль, цель, тон, формат, правила, запреты, контекст, примеры | блок примеров включается, только если поле заполнено |
+## Промпты
 
-**Сеты**
+**Стартовый** — собирается из полей: проект, стек, сборка, хранение, язык, деплой, доступ к GitHub и VPS, стиль, доп. требования. Поля зависят от условий (`DEPLOY = VPS` → появляются поля VPS), права PAT пересчитываются от опций. Шаблон — `src/lib/js/templates/start.md`.
 
-- «Сохранить сет» — конфигурация полей складывается в IndexedDB под именем; список сетов разделён по виду промпта.
-- Загрузка по клику, дублирование, удаление, индикатор «не сохранено».
-- Экспорт всех сетов в JSON и импорт обратно.
-- Черновик обеих вкладок и последний открытый сет запоминаются между перезагрузками.
+**Системный** — базовый промпт (краткое руководство «куда входить и что смотреть») + textarea основного текста. **Лимит — 4000 символов вместе с навыками**: счётчик показывает остаток, textarea обрезается под доступный объём, а навык, который не влезает, не добавляется.
 
-**PWA**
+Базовые промпты лежат в `src/lib/js/systemPresets/presets.md` (универсальный вход в проект, Claude Haiku 5.5 — Senior SvelteKit, Gemini Flash Lite 3.5 — архитектор, Claude Haiku 4.5 — QA и ревью).
 
-- `manifest.webmanifest` (standalone, иконки 192/512 + maskable), `apple-touch-icon`, `theme-color`.
-- Service worker: навигация — network-first с офлайн-фолбэком, статика — cache-first.
-- Проверка: DevTools → Application → Manifest / Service Workers.
+## Навыки
 
-**Условные поля и блоки**
+Каталог — `src/lib/js/skills/skills.js`, категории: процесс (`ponytail`, superpowers, `find-skills`, `webapp-testing`…), дизайн (`frontend-design`, `ui-ux-pro-max`, `web-design-guidelines`, `shadcn/ui`, `theme-factory`, `canvas-design`…), фронтенд, документы. В промпт попадают выжимкой:
 
-- `DEPLOY` по умолчанию — `GitHub Pages (static)`; при `VPS (…)` появляются хост, пользователь, порт, каталог, способ входа и отдельный блок промпта про VPS вместо Pages.
-- В шаблоне: `{{#if DEPLOY_VPS}}…{{/if}}`, `DEPLOY_PAGES`, `DEPLOY_HOSTED`, `MODEL_EXAMPLES`.
-- Права PAT пересчитываются от опций: Contents + Metadata всегда, Pages + Workflows для Pages, Secrets для Secrets-режима, Administration (опц.) для приватного репо.
+```md
+## Навыки
+
+- **Ponytail** — YAGNI-лестница: минимальный рабочий код, stdlib вместо зависимостей.
+```
+
+Свои навыки добавляются в `SkillsPicker` и хранятся в IndexedDB (`skills`).
 
 ## Структура
 
 ```
-.
-├── src/
-│   ├── app.css, app.html          токены и разметка документа (manifest, theme-color)
-│   ├── lib/
-│   │   ├── js/                    чистые модули, без Svelte и DOM
-│   │   │   ├── startFields/       поля стартового промпта
-│   │   │   ├── systemFields/      поля системного промпта
-│   │   │   ├── fieldVisibility/   visibleIf: equals / startsWith / includes
-│   │   │   ├── renderPrompt/      условные блоки + подстановка {{KEY}}
-│   │   │   ├── patScopes/         права fine-grained PAT по опциям
-│   │   │   ├── templates/         start.md + system.md (мастер-шаблоны)
-│   │   │   ├── idb/               промис-обёртка IndexedDB
-│   │   │   ├── setFactory/        createSet / patchSet / normalizeSet
-│   │   │   └── slugify/           имя файла из строки
-│   │   └── svelte/
-│   │       ├── state/             generatorState (руны): значения, сеты, черновик
-│   │       ├── ui/                UiButton, UiCard, UiField, UiInput, UiSelect, UiTabs, UiTextarea
-│   │       ├── features/          PromptForm, AccessHints, PromptPreview, SetsPanel
-│   │       ├── widgets/           GeneratorHeader, GeneratorWorkspace
-│   │       └── pages/             GeneratorPage
-│   └── routes/                    +layout (SW), +page → <GeneratorPage />
-├── static/                        CNAME, manifest.webmanifest, sw.js, icons/, favicon.svg
-├── scripts/ai-sync.mjs            .ai/MAP.md + валидация модулей (index.js + schema)
-├── .ai/                           STATE.md, MAP.md, README.md
-├── docs/                          ARCHITECTURE, CONTRIBUTING, DATA, STYLING, TESTING
-├── .github/workflows/pages.yml    ai:sync → check → build → deploy Pages
-├── CLAUDE.md                      протокол агента
-└── PROJECT.md                     видение, инварианты, роадмап, журнал
+src/lib/js/          startFields, fieldVisibility, renderPrompt, patScopes, templates,
+                     idb, skills, systemPresets, promptModel, projectModel, slugify
+src/lib/svelte/
+  state/             generatorState: экраны, проекты, промпты, навыки, автосохранение
+  ui/                UiButton, UiCard, UiField, UiInput, UiSelect, UiTextarea, UiBrand
+  features/          PromptForm, AccessHints, PromptPreview, SkillsPicker,
+                     ProjectList, PromptList, SystemPromptForm
+  widgets/           ScreenHeader
+  pages/             ProjectsPage, ProjectPage, PromptPage
+src/routes/          +layout (SW), +page → выбор страницы по state.view
+scripts/ai-sync.mjs  .ai/MAP.md + валидация модулей
 ```
 
 ## Команды
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm run check      # svelte-check: 0 ошибок / 0 предупреждений
-npm run build      # статика в build/
-npm run preview    # проверка собранной статики
-npm run ai:sync    # .ai/MAP.md + валидация структуры модулей
+npm run dev       # разработка
+npm run check     # типы и Svelte-диагностика
+npm run ai:sync   # карта модулей .ai/MAP.md + валидация
+npm run build     # статика в build/
 ```
 
-## Деплой и домен
-
-- Push в `main` → GitHub Actions: `ai:sync`, `check`, `build`, `deploy-pages`.
-- `static/CNAME` = `syntx.headmad.ru`; в настройках репозитория Pages → custom domain.
-- DNS: `CNAME syntx → headmad.github.io` (уже настроено), затем включить Enforce HTTPS в Settings → Pages.
-
-## Правила репозитория
-
-- Слои: `js → state → ui → features → widgets → pages → routes`, только вниз, только через `index.js`.
-- Модуль = папка + реализация + `<Name>.schema.json` + `index.js`; `npm run ai:sync` ловит нарушения.
-- Меняешь публичный API — обнови схему в том же коммите.
-- Память обновляется вместе с кодом: `.ai/STATE.md` (≤ 25 строк), `PROJECT.md` (роадмап/журнал).
-- Секреты — только в `.env` (в `.gitignore`), в репозитории — `.env.example`.
-
-## Лицензия
-
-MIT
+Деплой — GitHub Actions на push в `main` (`.github/workflows/pages.yml`), домен из `static/CNAME`. Документация: `docs/ARCHITECTURE.md`, `docs/DATA.md`, `docs/STYLING.md`.

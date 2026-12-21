@@ -2,28 +2,44 @@
 	import UiCard from '$lib/svelte/ui/UiCard/index.js';
 	import UiButton from '$lib/svelte/ui/UiButton/index.js';
 
-	let { state } = $props();
+	let {
+		title = 'Готовый промпт',
+		text = '',
+		missing = [],
+		oncopy = null,
+		ondownload = null
+	} = $props();
+
+	let copied = $state(false);
+	let timer = null;
+
+	async function copy() {
+		await oncopy?.(text);
+		copied = true;
+		clearTimeout(timer);
+		timer = setTimeout(() => (copied = false), 1800);
+	}
 </script>
 
 <UiCard>
 	<div class="head">
-		<h2>{state.tab === 'start' ? 'Стартовый промпт' : 'Системный промпт'}</h2>
-		<span class="stats">
-			{state.currentPrompt.length} симв. · {state.currentPrompt.split('\n').length} строк
-		</span>
+		<h2>{title}</h2>
+		<span class="stats">{text.length} симв. · {text.split('\n').length} строк</span>
 	</div>
 
-	{#if state.missing.length}
-		<p class="warn">Не заполнено: {state.missing.join(', ')}</p>
+	{#if missing.length}
+		<p class="warn">Не заполнено: {missing.join(', ')}</p>
 	{/if}
 
-	<pre class="out">{state.currentPrompt}</pre>
+	<pre class="out">{text}</pre>
 
 	<div class="actions">
-		<UiButton variant="primary" onclick={() => state.copyPrompt()}>
-			{state.copied ? 'Скопировано ✓' : 'Скопировать промпт'}
+		<UiButton variant="primary" onclick={copy}>
+			{copied ? 'Скопировано ✓' : 'Скопировать промпт'}
 		</UiButton>
-		<UiButton onclick={() => state.downloadPrompt()}>Скачать .md</UiButton>
+		{#if ondownload}
+			<UiButton onclick={() => ondownload(text)}>Скачать .md</UiButton>
+		{/if}
 	</div>
 </UiCard>
 

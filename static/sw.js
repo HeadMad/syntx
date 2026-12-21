@@ -4,7 +4,7 @@
  * статика — cache-first с подстановкой в runtime-кэш по первому запросу.
  */
 
-const VERSION = 'syntx-start-prompt-v1';
+const VERSION = 'syntx-start-prompt-v2';
 const SHELL = [
 	'/',
 	'/manifest.webmanifest',

@@ -1,7 +1,0 @@
-{
-	"name": "systemFields",
-	"type": "data",
-	"description": "Поля генератора системного промпта: группы, селекты, тексты и дефолты",
-	"imports": [],
-	"exports": ["SYSTEM_GROUPS", "SYSTEM_SELECTS", "SYSTEM_TEXTS", "DEFAULT_SYSTEM_VALUES", "defaultSystemValues"]
-}

@@ -1,5 +1,4 @@
 import startTemplate from './start.md?raw';
-import systemTemplate from './system.md?raw';
 
-export { startTemplate, systemTemplate };
+export { startTemplate };
 export default startTemplate;

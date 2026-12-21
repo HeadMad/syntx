@@ -2,23 +2,16 @@
 
 ## Сделано (последняя задача)
 
-- Репозиторий переименован в `syntx-start-prompt`; приложение перенесено из `constructor/` в корень, шаблон/расширение/промпты удалены из HEAD (живут в истории).
-- Новый слой `js`: `startFields`, `systemFields`, `fieldVisibility`, `templates` (start.md + system.md), `idb`, `setFactory`; удалены `fieldCatalog`, `promptTemplate`.
-- Стор `generatorState` (вместо `constructorState`): вкладки start/system, сеты в IndexedDB (`sets`), черновик и последний сет (`meta`), экспорт/импорт JSON, миграция из localStorage.
-- UI: новый `UiTabs`, `SetsPanel`, `PromptForm` стал универсальным, виджеты/страница переименованы в `Generator*`.
-- PWA: `manifest.webmanifest`, `sw.js` (network-first навигация, cache-first статика), иконки PNG (192/512/maskable/apple), регистрация SW в `+layout.svelte`.
-- Домен: `static/CNAME = syntx.headmad.ru`, из workflow убран `BASE_PATH`, добавлены шаги `ai:sync` и `check`.
-- Подводные камни: Svelte 5.63 ругается на `class:` и `{@const}` — убраны; у `templates` сначала не было `index.js` (ловит `ai:sync`).
-
-## Изменённые файлы
-
-- `src/lib/**`, `src/routes/**`, `src/app.html`, `static/**`, `scripts/ai-sync.mjs`, `package.json`, `.github/workflows/pages.yml`, `.gitignore`, `README.md`, `PROJECT.md`, `CLAUDE.md`, `docs/**`, `.env.example`.
+- Экранная модель: главная — список проектов; проект — список промптов; промпт — форма по типу (`kind: start | system`). Тип выбирается при создании промпта, название обязательно, в списке тип помечен бейджем.
+- js: новые `skills` (каталог 26 навыков + раздел «## Навыки»), `systemPresets` (4 базовых промпта в `presets.md`), `promptModel` (лимит 4000 вместе с навыками, compose/fit), `projectModel`; удалены `systemFields`, `setFactory`, `templates/system.md`; `idb` → v2 (`projects`, `skills`, `meta`, `sets` для миграции); в `renderPrompt` флаг `HAS_SKILLS` вместо `MODEL_EXAMPLES`.
+- Стор `generatorState`: `view` (projects/project/prompt), CRUD проектов и промптов, навыки (встроенные + свои в IndexedDB), базовые промпты, экспорт/импорт JSON, миграция сетов v1 → проекты, автосохранение с дебаунсом 350 мс.
+- UI: удалены `UiTabs`, `SetsPanel`, `GeneratorHeader`, `GeneratorWorkspace`, `GeneratorPage`; добавлены `UiBrand`, `ProjectList`, `PromptList`, `SkillsPicker`, `SystemPromptForm`, `ScreenHeader`, страницы `ProjectsPage`, `ProjectPage`, `PromptPage`; `PromptPreview` и `UiSelect`/`UiTextarea` стали универсальными.
+- Подводные камни: `commitDraft` из `$effect` только через `setTimeout` (читает `projects` → цикл); `values` системного промпта — `{ PRESET, TEXT }`, лимит считается как `TEXT + skillsSection`.
 
 ## Проверка
 
-- `npm run ai:sync` — 19 модулей, 0 нарушений; `npm run check` — 0/0; `npm run build` — ок (CNAME/manifest/sw/icons в build).
-- Рендер: START-дефолт (без VPS, Pages-блок), SYSTEM (примеры скрыты/показаны), `setFactory` — ок.
+- `npm run ai:sync` — модули валидны; `npm run check` — 0/0; `npm run build` — ок.
 
 ## Следующий шаг
 
-- M5: шаринг сета ссылкой (`#hash`, сжатый JSON) — без сервера.
+- M5: шаринг проекта ссылкой (`#hash`, сжатый JSON) без сервера.

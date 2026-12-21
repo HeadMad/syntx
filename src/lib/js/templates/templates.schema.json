@@ -1,7 +1,7 @@
 {
 	"name": "templates",
 	"type": "data",
-	"description": "Мастер-шаблоны промптов: стартовый для агента и системный для модели",
+	"description": "Мастер-шаблон стартового промпта (start.md) с условными блоками и плейсхолдерами",
 	"imports": [],
-	"exports": ["startTemplate", "systemTemplate"]
+	"exports": ["startTemplate"]
 }
