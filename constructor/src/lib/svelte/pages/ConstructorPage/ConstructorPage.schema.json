@@ -1,0 +1,8 @@
+{
+	"name": "ConstructorPage",
+	"type": "page",
+	"svelteVersion": 5,
+	"description": "Экран конструктора целиком: шапка, рабочая область и подвал с шагами",
+	"imports": ["constructorState", "ConstructorHeader", "ConstructorWorkspace"],
+	"props": []
+}

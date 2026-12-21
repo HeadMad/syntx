@@ -1,0 +1,12 @@
+{
+	"name": "UiButton",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Кнопка с вариантами primary/ghost и слотом содержимого",
+	"imports": [],
+	"props": [
+		{ "name": "variant", "type": "'primary'|'ghost'", "required": false, "defaultValue": "'ghost'" },
+		{ "name": "onclick", "type": "function|null", "required": false },
+		{ "name": "children", "type": "snippet", "required": false }
+	]
+}

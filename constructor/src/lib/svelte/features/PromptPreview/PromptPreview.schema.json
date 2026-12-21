@@ -1,0 +1,10 @@
+{
+	"name": "PromptPreview",
+	"type": "feature",
+	"svelteVersion": 5,
+	"description": "Превью готового промпта со счётчиком, предупреждением о пустых полях и кнопками копирования",
+	"imports": ["UiCard", "UiButton"],
+	"props": [
+		{ "name": "state", "type": "ConstructorState", "required": true }
+	]
+}

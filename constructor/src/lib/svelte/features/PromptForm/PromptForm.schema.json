@@ -1,0 +1,10 @@
+{
+	"name": "PromptForm",
+	"type": "feature",
+	"svelteVersion": 5,
+	"description": "Форма конструктора: поля из каталога по группам, условные поля скрываются по visibleIf",
+	"imports": ["UiCard", "UiField", "UiInput", "UiSelect", "UiTextarea", "fieldCatalog"],
+	"props": [
+		{ "name": "state", "type": "ConstructorState", "required": true }
+	]
+}

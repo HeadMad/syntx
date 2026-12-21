@@ -6,12 +6,23 @@
 
 ```text
 GITHUB_REPO      = {{GITHUB_REPO}}
-GITHUB_TOKEN     = лежит в .env (не коммитить, не печатать в чат)
+GITHUB_LOGIN     = {{GITHUB_LOGIN}}
+GITHUB_TOKEN     = {{GITHUB_TOKEN_VAR}} — лежит в .env, не коммитить и не печатать в чат
+ПРАВА_PAT        = {{GITHUB_PAT_SHORT}}
 ТЕМА_ПРОЕКТА     = {{PROJECT_TOPIC}}
 СТЕК             = {{STACK}}
 СБОРКА           = {{BUILD}}
 ХРАНЕНИЕ         = {{STORAGE}}
 ЯЗЫК_ИНТЕРФЕЙСА  = {{UI_LANG}}
+ДЕПЛОЙ           = {{DEPLOY}}
+ДОСТУП_К_ТОКЕНУ  = {{GITHUB_ACCESS}}
+{{#if DEPLOY_VPS}}
+VPS_HOST         = {{VPS_HOST}}
+VPS_USER         = {{VPS_USER}}
+VPS_PORT         = {{VPS_PORT}}
+VPS_PATH         = {{VPS_PATH}}
+VPS_AUTH         = {{VPS_AUTH}}
+{{/if}}
 СТИЛЬ            = {{STYLE}}
 ДОП_ТРЕБОВАНИЯ   = {{EXTRA}}
 ```
@@ -379,18 +390,53 @@ console.log(`✅ [AI-SYNC] Модули валидны. .ai/MAP.md обновл�
 
 ## 9. Git, GitHub, безопасность
 
-1. Первым делом: создать `.env` c `GITHUB_TOKEN` и `GITHUB_REPO`, **сразу добавить `.env` в `.gitignore`**.
+### 9.1 Доступ к GitHub
+
+- Репозиторий: `{{GITHUB_REPO}}`, владелец — `{{GITHUB_LOGIN}}`, видимость: {{VISIBILITY}}.
+- Токен: переменная окружения `{{GITHUB_TOKEN_VAR}}`, лежит в `.env` (файл в `.gitignore`).
+  В чат, в коммиты и в `.git/config` токен не попадает — только одноразовый заголовок на `git push`.
+- Способ доступа: {{GITHUB_ACCESS}}.
+
+Права, которые должны быть у fine-grained PAT (выдаются на один репозиторий):
+
+{{GITHUB_PAT_SCOPES}}
+
+Если прав не хватает — не пытайся обойти ограничение: напиши в чат, каких именно прав не хватает, и остановись (`STOP_HUMAN`).
+
+### 9.2 Пуш и коммиты
+
+1. Первым делом: создать `.env` c `{{GITHUB_TOKEN_VAR}}` и `GITHUB_REPO`, **сразу добавить `.env` в `.gitignore`**.
 2. Токен никогда не пишется в `.git/config`, не коммитится, не печатается в чат.
 3. Пуш — с одноразовым заголовком, токен берётся из окружения:
 
 ```bash
 set -a; . ./.env; set +a
-git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" push origin main
+git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "${{GITHUB_TOKEN_VAR}}" | base64 -w0)" push origin main
 ```
 
 4. `.gitignore` минимум: `node_modules/`, `.svelte-kit/`, `build/`, `.env`, `.env.*`, `!.env.example`, `*.log`, `.DS_Store`.
 5. Рядом — `.env.example` с пустыми значениями: так новый участник знает, что нужно.
 6. Сообщения коммитов — Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
+
+{{#if DEPLOY_PAGES}}
+### 9.3 Деплой на GitHub Pages
+
+- Сборка статики через `adapter-static`, публикация — GitHub Actions (`actions/deploy-pages`).
+- В `svelte.config.js` — `paths.base` из `process.env.BASE_PATH` (для project-сайта: `/<имя-репозитория>`), локальная сборка: `BASE_PATH=/<repo> {{BUILD}} run build`.
+- В настройках репозитория: Settings → Pages → Source: GitHub Actions.
+{{/if}}
+{{#if DEPLOY_VPS}}
+### 9.3 Деплой на VPS
+
+- Сервер: `{{VPS_USER}}@{{VPS_HOST}}`, порт `{{VPS_PORT}}`, каталог `{{VPS_PATH}}`, доступ: {{VPS_AUTH}}.
+- Параметры подключения — только в `.env` (`VPS_HOST`, `VPS_USER`, `VPS_PORT`, `VPS_PATH`, `VPS_SSH_KEY_PATH` или `VPS_PASSWORD`), не в репозитории.
+- Способ деплоя: {{DEPLOY}}. Проверка после деплоя: health-check по HTTP и запись результата в `.ai/STATE.md`.
+{{/if}}
+{{#if DEPLOY_HOSTED}}
+### 9.3 Деплой на хостинг
+
+- Платформа: {{DEPLOY}}. Конфиг деплоя (`vercel.json` / `netlify.toml`) — в репозиторий, секреты — в переменные платформы.
+{{/if}}
 
 GitHub PAT: <https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens>
 
@@ -455,6 +501,10 @@ GitHub PAT: <https://docs.github.com/en/authentication/keeping-your-account-and-
 
 - Fine-grained PAT: <https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens>
 - GitHub Actions: <https://docs.github.com/en/actions>
+
+**Автопродолжение чата**
+
+- Расширение Syntx Auto-Relay: <https://github.com/HeadMad/syntx-workflow/tree/main/extension>
 
 ---
 

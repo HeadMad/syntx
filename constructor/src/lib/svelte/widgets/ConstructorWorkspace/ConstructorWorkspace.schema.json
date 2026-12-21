@@ -1,0 +1,8 @@
+{
+	"name": "ConstructorWorkspace",
+	"type": "widget",
+	"svelteVersion": 5,
+	"description": "Рабочая область конструктора: форма с подсказками PAT слева, превью промпта справа",
+	"imports": ["PromptForm", "AccessHints", "PromptPreview", "UiButton"],
+	"props": [{ "name": "state", "type": "ConstructorState", "required": true }]
+}
