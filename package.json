@@ -1,0 +1,14 @@
+{
+	"name": "syntx-workflow",
+	"version": "0.2.0",
+	"private": true,
+	"type": "module",
+	"description": "Syntx Workflow — шаблон репозитория с «второй памятью» для ИИ-агента, конструктор промпта и расширение автопродолжения",
+	"scripts": {
+		"ai:sync": "node scripts/ai-sync.mjs",
+		"dev": "npm --prefix constructor run dev",
+		"build": "npm --prefix constructor run build",
+		"check": "npm --prefix constructor run check",
+		"install:constructor": "npm --prefix constructor install"
+	}
+}

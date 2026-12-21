@@ -1,29 +1,63 @@
-# CLAUDE.md — протокол агента для репозитория syntx-workflow
+# CLAUDE.md — протокол работы агента
 
-Этот репозиторий — **инфраструктура рабочего процесса**, а не приложение:
-`constructor/` (SvelteKit, конструктор промпта → GitHub Pages) и `template/` (шаблон проекта для будущих репозиториев).
+> Входная точка для любого ИИ-агента в репозитории. Читай целиком в начале каждой сессии.
 
-## Что можно и нельзя менять
+## 0. Старт сессии (четыре файла, не больше)
 
-- `constructor/` — приложение: SvelteKit + Svelte 5 (runes) + adapter-static, `paths.base` из `process.env.BASE_PATH`.
-- `template/` — шаблон проекта; правки в нём — это правки для **будущих** проектов.
-- `constructor/src/lib/prompt-template.md` — мастер-шаблон промпта (`{{KEY}}`), совпадает с `prompts/initial.md`.
-- Не ломай контракт: `{{KEY}}` должны совпадать с ключами из `constructor/src/lib/fields.js`.
+1. `PROJECT.md` — видение, инварианты, роадмап, журнал решений.
+2. `.ai/STATE.md` — что сделано в прошлой задаче и какой следующий шаг.
+3. `.ai/MAP.md` — карта модулей по слоям (описания из `*.schema.json`).
+4. `CLAUDE.md` (этот файл).
 
-## Команды
+Дальше открывай только те файлы, которые правишь в этой задаче.
 
-```bash
-cd constructor
-npm install
-npm run dev                          # локально
-npm run check                        # svelte-check
-BASE_PATH=/syntx-workflow npm run build   # прод-сборка под GitHub Pages
-```
+## 1. Экономия контекста (критично)
 
-## Завершение задачи
+- Не запускать `find`, `ls -R`, не читать lock-файлы и `static/`.
+- Контрактный подход: понимать соседние модули по `*.schema.json`, а не по исходникам.
+- Исходник открывать только для тех 1–3 файлов, которые правишь сейчас.
+- Docs читать по одному и только по теме задачи.
+- Логи команд обрезать: `npm run check | tail -n 20`.
 
-1. `cd constructor && npm run check && npm run build` — без ошибок.
-2. Если менял шаблон промпта — синхронизируй `prompts/initial.md`.
-3. Проверь `git status`: `.env` не в индексе.
-4. `git commit` (Conventional Commits) + `git push`.
-5. Отчёт: что изменилось, хеш коммита.
+## 2. Что лежит в репозитории
+
+- `constructor/` — SvelteKit-приложение (конструктор промпта), деплой на GitHub Pages.
+- `template/` — шаблон проекта для новых репозиториев (вторая память, протокол, docs, ai-sync).
+- `extension/` — Chrome-расширение Auto-Relay (автопродолжение чата).
+- `prompts/` — `initial.md` (копия мастер-шаблона), `continue.md`, `README.md`.
+- `scripts/ai-sync.mjs` — генератор `.ai/MAP.md` и валидатор модулей.
+- `docs/` — документация для людей.
+
+## 3. Атомарная архитектура конструктора
+
+- Слои: `constructor/src/lib/js` → `svelte/state` → `svelte/ui` → `svelte/features` → `svelte/widgets` → `svelte/pages` → `routes`.
+- Импорт только вниз и только через barrel `index.js` нижнего слоя, всегда по алиасу `$lib/...`.
+- Соседи по слою друг друга не импортируют (общий код — в модуль ниже).
+- Каждый модуль: папка + реализация + `<Name>.schema.json` + `index.js`.
+- Меняешь публичный API — обнови схему в том же коммите.
+- Мастер-шаблон промпта — `constructor/src/lib/js/promptTemplate/promptTemplate.md`; после правки копируй в `prompts/initial.md`.
+- Ключи `{{KEY}}` в шаблоне должны совпадать с `key` полей в `constructor/src/lib/js/fieldCatalog/fieldCatalog.js`.
+
+## 4. Правила стека
+
+- Только руны Svelte 5: `$state`, `$derived`, `$effect`, `$props()`, `$bindable()`. Никакого `export let`, `$:`, `createEventDispatcher`.
+- Статика через `base` из `$app/paths` (в `svelte.config.js` — `BASE_PATH`), без корневых путей.
+- Стили — в `<style>` модуля; цвета/отступы/радиусы — токены из `constructor/src/app.css`.
+- Расширение: vanilla JS, без сборки; правки — в `extension/`.
+
+## 5. Завершение задачи
+
+1. `npm run ai:sync && npm run check | tail -n 20 && npm run build | tail -n 10`
+2. `git status`: `.env` не в индексе, лишних файлов нет.
+3. Обновить `.ai/STATE.md` (≤ 25 строк) и при необходимости `PROJECT.md` (роадмап, журнал решений).
+4. `git commit` (Conventional Commits) + `git push` (токен — из `.env`, одноразовым `http.extraheader`).
+5. Ответ в чат по формату ниже.
+
+## 6. Формат ответа в чат
+
+1. Дерево слоёв с количеством модулей в каждом.
+2. Три–четыре строки: какое архитектурное решение принято и почему.
+3. Хеш коммита и подтверждение пуша.
+4. Фраза: «Контекст зафиксирован в `.ai/STATE.md`, можно открыть новый чат».
+
+Нужно решение человека — в конце ответа отдельной строкой `STOP_HUMAN`: автопродолжение чата остановится.
