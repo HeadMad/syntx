@@ -1,9 +1,0 @@
-{
-	"name": "generatorState",
-	"type": "state",
-	"svelteVersion": 5,
-	"description": "Стор: экраны проекты → проект → промпт, навыки, лимит 4000, автосохранение в IndexedDB",
-	"imports": ["startFields", "fieldVisibility", "renderPrompt", "templates", "patScopes", "slugify", "idb", "skills", "systemPresets", "promptModel", "projectModel"],
-	"state": ["view", "projects", "activeProjectId", "projectName", "activePromptId", "promptName", "promptKind", "values", "promptSkillIds", "customSkills", "ready", "saving", "storageError", "notice"],
-	"methods": ["init", "openProject", "backToProjects", "createProject", "deleteProject", "duplicateProject", "renameProject", "createPrompt", "openPrompt", "backToProject", "deletePrompt", "duplicatePrompt", "toggleSkill", "applyPreset", "addCustomSkill", "deleteCustomSkill", "copy", "download", "filenameFor", "exportAll", "importAll", "flash", "trackDraft", "commitDraft"]
-}

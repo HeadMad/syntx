@@ -1,0 +1,90 @@
+{
+	"version": 1,
+	"sections": [
+		{
+			"id": "architecture",
+			"title": "Архитектура",
+			"fields": [
+				{
+					"key": "atomicArch",
+					"type": "toggle",
+					"label": "Использовать HeadMad/atomic-architecture",
+					"hint": "5 слоёв, контракт из 3 файлов, импорты только вниз",
+					"default": true,
+					"modes": ["simple", "pro"]
+				},
+				{
+					"key": "rules",
+					"type": "multiselect",
+					"source": "rules",
+					"label": "Пакеты правил",
+					"hint": "core всегда включён; styles, state и js подключай по необходимости",
+					"default": ["styles", "state", "js"],
+					"modes": ["pro"],
+					"visibleIf": { "key": "atomicArch", "equals": true }
+				}
+			]
+		},
+		{
+			"id": "memory",
+			"title": "Вторая память",
+			"fields": [
+				{
+					"key": "memory",
+					"type": "toggle",
+					"label": "Вторая память (.ai/)",
+					"hint": "STATE.md + MAP.md + ai-sync.js",
+					"default": true,
+					"modes": ["simple", "pro"]
+				}
+			]
+		},
+		{
+			"id": "github",
+			"title": "GitHub",
+			"fields": [
+				{
+					"key": "github",
+					"type": "toggle",
+					"label": "Работа через GitHub",
+					"hint": "Агент клонирует репо и пушит изменения",
+					"default": true,
+					"modes": ["simple", "pro"]
+				},
+				{
+					"key": "repoUrl",
+					"type": "url",
+					"label": "URL репозитория",
+					"placeholder": "https://github.com/owner/repo",
+					"modes": ["simple", "pro"],
+					"visibleIf": { "key": "github", "equals": true }
+				},
+				{
+					"key": "branch",
+					"type": "text",
+					"label": "Ветка",
+					"default": "main",
+					"modes": ["pro"],
+					"visibleIf": { "key": "github", "equals": true }
+				},
+				{
+					"key": "tokenPath",
+					"type": "text",
+					"label": "Путь к токену в песочнице",
+					"default": "/tmp/.gh_token",
+					"modes": ["pro"],
+					"visibleIf": { "key": "github", "equals": true }
+				},
+				{
+					"key": "pat",
+					"type": "password",
+					"label": "GitHub PAT",
+					"hint": "Хранится только в этом браузере и не уходит на серверы",
+					"placeholder": "github_pat_…",
+					"modes": ["pro"],
+					"visibleIf": { "key": "github", "equals": true }
+				}
+			]
+		}
+	]
+}

@@ -1,8 +1,0 @@
-{
-	"name": "ProjectPage",
-	"type": "page",
-	"svelteVersion": 5,
-	"description": "Экран проекта: список промптов, создание промпта с выбором типа",
-	"imports": ["generatorState", "ScreenHeader", "PromptList"],
-	"props": []
-}

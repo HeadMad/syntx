@@ -1,0 +1,7 @@
+{
+	"name": "protocolAdapter",
+	"type": "utility",
+	"description": "Адаптер packages/protocol: конфиги, видимость полей форм и сборка трёх промптов",
+	"imports": ["@syntx/protocol"],
+	"exports": ["ARCHETYPES", "MODELS", "BASE_ROLES", "SKILLS", "RULES", "FORM_SECTIONS", "LIMIT", "WARN_AT", "SCENARIO_LIST", "archetypeById", "modelById", "allRoles", "roleById", "allSkills", "skillsByIds", "rulesByIds", "isFieldVisible", "visibleSections", "formDefaults", "newModule", "resetStack", "defaultDraft", "composeStart", "composeCommon", "composeModel", "composeReauth", "limitInfo", "syntxHint", "projectSummary"]
+}

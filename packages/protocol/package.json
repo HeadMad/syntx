@@ -1,0 +1,13 @@
+{
+	"name": "@syntx/protocol",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Декларативное ядро Syntx AI Toolkit: JSON-конфиги (архетипы, модели, навыки, правила, формы) и компилятор промптов",
+	"main": "index.js",
+	"exports": {
+		".": "./index.js",
+		"./configs/*": "./configs/*",
+		"./compiler/*": "./compiler/*"
+	}
+}

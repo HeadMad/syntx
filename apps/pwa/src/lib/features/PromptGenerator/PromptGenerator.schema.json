@@ -1,0 +1,8 @@
+{
+	"name": "PromptGenerator",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Генератор трёх промптов: стартовый, системный общий и системный для модели, с лимитом 4000",
+	"imports": ["projectsStore", "customConfigsStore", "UiCard", "UiButton", "UiInput", "UiTextarea", "UiSelect", "ChipSelect", "CharCounter", "CopyCard", "protocolAdapter"],
+	"props": []
+}

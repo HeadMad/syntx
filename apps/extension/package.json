@@ -1,0 +1,7 @@
+{
+	"name": "@syntx/extension",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Syntx AI Toolkit — браузерное расширение (этап отложен, заглушка workspace)"
+}

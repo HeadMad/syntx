@@ -1,0 +1,7 @@
+{
+	"name": "clipboard",
+	"type": "utility",
+	"description": "Копирование текста в буфер обмена с фолбэком для старых браузеров",
+	"imports": [],
+	"exports": ["copyText"]
+}

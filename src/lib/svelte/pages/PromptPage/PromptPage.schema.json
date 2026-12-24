@@ -1,8 +1,0 @@
-{
-	"name": "PromptPage",
-	"type": "page",
-	"svelteVersion": 5,
-	"description": "Экран промпта: форма по типу (стартовый/системный), навыки и превью с лимитом 4000",
-	"imports": ["generatorState", "ScreenHeader", "PromptForm", "AccessHints", "SystemPromptForm", "SkillsPicker", "PromptPreview"],
-	"props": []
-}

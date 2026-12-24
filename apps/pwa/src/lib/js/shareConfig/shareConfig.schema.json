@@ -1,0 +1,7 @@
+{
+	"name": "shareConfig",
+	"type": "utility",
+	"description": "Кодирование конфигурации проекта в URL-хэш (#cfg=...) и обратно, без сервера",
+	"imports": [],
+	"exports": ["encodeConfig", "decodeConfig", "readHashConfig", "buildShareUrl"]
+}

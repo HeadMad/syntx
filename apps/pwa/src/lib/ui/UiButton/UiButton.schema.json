@@ -1,0 +1,14 @@
+{
+	"name": "UiButton",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Кнопка с вариантами primary, ghost, danger",
+	"imports": [],
+	"props": [
+		{ "name": "variant", "type": "string", "required": false, "defaultValue": "'default'" },
+		{ "name": "type", "type": "string", "required": false, "defaultValue": "'button'" },
+		{ "name": "disabled", "type": "boolean", "required": false, "defaultValue": false },
+		{ "name": "title", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "onclick", "type": "function|null", "required": false, "defaultValue": "null" }
+	]
+}

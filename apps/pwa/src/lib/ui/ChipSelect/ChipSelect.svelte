@@ -1,0 +1,48 @@
+<script>
+	import Chip from '$lib/ui/Chip/index.js';
+	let { label = '', hint = '', options = [], value = $bindable([]), onchange = null } = $props();
+
+	function toggle(id) {
+		value = value.includes(id) ? value.filter((item) => item !== id) : [...value, id];
+		onchange?.(value);
+	}
+</script>
+
+<div class="field">
+	{#if label}<span class="label">{label}</span>{/if}
+	{#if hint}<span class="hint">{hint}</span>{/if}
+	<div class="chips">
+		{#each options as option (option.id)}
+			<Chip
+				label={option.label}
+				title={option.title ?? ''}
+				active={value.includes(option.id)}
+				onclick={() => toggle(option.id)}
+			/>
+		{/each}
+	</div>
+</div>
+
+<style>
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: var(--sp-2);
+	}
+
+	.label {
+		font-size: var(--fs-sm);
+		font-weight: 600;
+	}
+
+	.hint {
+		font-size: var(--fs-xs);
+		color: var(--c-muted);
+	}
+
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--sp-2);
+	}
+</style>

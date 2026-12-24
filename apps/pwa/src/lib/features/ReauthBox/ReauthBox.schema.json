@@ -1,0 +1,8 @@
+{
+	"name": "ReauthBox",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Компактная карточка восстановления доступа к репо: токен, клон и продолжение с .ai/STATE.md",
+	"imports": ["projectsStore", "CopyCard", "protocolAdapter"],
+	"props": []
+}

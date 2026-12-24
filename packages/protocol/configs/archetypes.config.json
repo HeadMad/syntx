@@ -1,0 +1,89 @@
+{
+	"version": 1,
+	"archetypes": [
+		{
+			"id": "web-pwa",
+			"title": "Веб-приложение / PWA",
+			"icon": "🌐",
+			"summary": "SvelteKit 5, офлайн-режим, установка на телефон",
+			"stack": ["SvelteKit 5", "Svelte Runes", "Vite", "JS (JSDoc)", "localStorage / IndexedDB"],
+			"lang": "JS",
+			"langs": ["JS", "TS"],
+			"entry": "src/routes",
+			"extraLabel": "Своя технология",
+			"extraPlaceholder": "Например: Tailwind CSS, MapLibre"
+		},
+		{
+			"id": "mobile-capacitor",
+			"title": "Мобильное приложение",
+			"icon": "📱",
+			"summary": "Capacitor + SvelteKit static SPA под Android и iOS",
+			"stack": ["Capacitor", "SvelteKit 5 (static SPA)", "Android / iOS"],
+			"lang": "JS",
+			"langs": ["JS", "TS"],
+			"entry": "src/routes",
+			"extraLabel": "Плагины Capacitor",
+			"extraPlaceholder": "Camera, Filesystem, Push, Share"
+		},
+		{
+			"id": "tma",
+			"title": "Telegram Mini App (TMA)",
+			"icon": "✈️",
+			"summary": "SvelteKit static SPA + Telegram WebApp SDK, safe area и тема",
+			"stack": ["SvelteKit 5 (static SPA)", "Telegram WebApp SDK", "Safe Area / Theme params"],
+			"lang": "JS",
+			"langs": ["JS", "TS"],
+			"entry": "src/routes",
+			"extraLabel": "Своя технология",
+			"extraPlaceholder": "Например: TonConnect, Telegram Stars"
+		},
+		{
+			"id": "tg-bot",
+			"title": "Telegram-бот (Serverless / Edge)",
+			"icon": "🤖",
+			"summary": "Вебхуки на Bun/Node, без фреймворка, БД рядом",
+			"stack": ["Bun / Node.js", "Pure JS", "Webhooks", "SQLite / Supabase"],
+			"lang": "JS",
+			"langs": ["JS", "TS"],
+			"entry": "src/index.js",
+			"extraLabel": "Своя технология",
+			"extraPlaceholder": "Например: grammY, Cloudflare Workers"
+		},
+		{
+			"id": "backend-api",
+			"title": "Бэкенд / API-сервис",
+			"icon": "🛠️",
+			"summary": "Bun, чистый JS, файловый роутинг, SQLite",
+			"stack": ["Bun", "Pure JS", "File-based / POST routing", "SQLite"],
+			"lang": "JS",
+			"langs": ["JS", "TS"],
+			"entry": "src/index.js",
+			"extraLabel": "Своя технология",
+			"extraPlaceholder": "Например: Drizzle ORM, Redis"
+		},
+		{
+			"id": "lib-cli",
+			"title": "Библиотека / Расширение / CLI",
+			"icon": "📦",
+			"summary": "Vanilla JS / ESM и консольная утилита на Node/Bun",
+			"stack": ["Vanilla JS / ESM", "Node/Bun CLI"],
+			"lang": "JS",
+			"langs": ["JS", "TS"],
+			"entry": "src/index.js",
+			"extraLabel": "Своя технология",
+			"extraPlaceholder": "Например: citty, esbuild"
+		},
+		{
+			"id": "custom",
+			"title": "Свободный (Свой вариант)",
+			"icon": "✨",
+			"summary": "Пустой конструктор: свой тип, стек и структура или не-кодовая задача",
+			"stack": [],
+			"lang": "JS",
+			"langs": ["JS", "TS"],
+			"entry": "",
+			"extraLabel": "Свой стек",
+			"extraPlaceholder": "Название типа и технологий"
+		}
+	]
+}

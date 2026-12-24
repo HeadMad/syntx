@@ -1,7 +1,0 @@
-{
-	"name": "idb",
-	"type": "utility",
-	"description": "Обёртка IndexedDB v2: проекты, свои навыки и мета (get/getAll/put/delete)",
-	"imports": [],
-	"exports": ["openDb", "dbGet", "dbGetAll", "dbPut", "dbDelete"]
-}

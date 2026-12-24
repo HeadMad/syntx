@@ -1,0 +1,11 @@
+{
+	"name": "ModeToggle",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Переключатель режима интерфейса Простой / Профи",
+	"imports": [],
+	"props": [
+		{ "name": "value", "type": "'simple'|'pro'", "required": false, "defaultValue": "'simple'", "isBindable": true },
+		{ "name": "onchange", "type": "function|null", "required": false, "defaultValue": "null" }
+	]
+}

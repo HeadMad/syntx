@@ -1,7 +1,0 @@
-{
-	"name": "patScopes",
-	"type": "utility",
-	"description": "Считает права fine-grained PAT по выбранным опциям: деплой, доступ, видимость",
-	"imports": [],
-	"exports": ["patScopes", "patSummary", "patShort"]
-}

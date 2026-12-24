@@ -1,0 +1,41 @@
+{
+	"version": 1,
+	"skills": [
+		{
+			"id": "ponytail",
+			"name": "PonyTail",
+			"shortDesc": "Компактный протокол пошаговой самопроверки и удержания фокуса на задаче",
+			"trigger": "перед каждым шагом и перед сдачей задачи"
+		},
+		{
+			"id": "schema-first",
+			"name": "Schema-first",
+			"shortDesc": "Строгий порядок: сначала контракт *.schema.json, потом реализация",
+			"trigger": "создание или изменение любого модуля"
+		},
+		{
+			"id": "context-diet",
+			"name": "Context diet",
+			"shortDesc": "Агрессивная экономия контекста: читать только .ai/MAP.md и схемы",
+			"trigger": "старт сессии и любой поиск по коду"
+		},
+		{
+			"id": "svelte5-runes",
+			"name": "Svelte 5 runes",
+			"shortDesc": "Только руны: $state, $derived, $effect, $props, $bindable; без legacy-синтаксиса",
+			"trigger": "любой .svelte или .svelte.js файл"
+		},
+		{
+			"id": "ui-a11y",
+			"name": "A11y-чек",
+			"shortDesc": "Доступность: фокус, aria-атрибуты, контраст, управление с клавиатуры",
+			"trigger": "любая правка интерфейса"
+		},
+		{
+			"id": "git-conventional",
+			"name": "Conventional Commits",
+			"shortDesc": "Коммиты вида feat:/fix:/refactor:/docs: с коротким телом",
+			"trigger": "перед каждым git commit"
+		}
+	]
+}

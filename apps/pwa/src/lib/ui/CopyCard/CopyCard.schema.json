@@ -1,0 +1,13 @@
+{
+	"name": "CopyCard",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Карточка с текстом промпта, плашкой-подсказкой и кнопкой копирования",
+	"imports": ["UiCard", "UiButton", "clipboard"],
+	"props": [
+		{ "name": "title", "type": "string", "required": false, "defaultValue": "'Готовый промпт'" },
+		{ "name": "hint", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "text", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "copyLabel", "type": "string", "required": false, "defaultValue": "'Скопировать'" }
+	]
+}

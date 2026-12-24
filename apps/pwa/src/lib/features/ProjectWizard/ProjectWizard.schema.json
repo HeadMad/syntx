@@ -1,0 +1,8 @@
+{
+	"name": "ProjectWizard",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Мастер проекта: шаг 0 формат репо, шаг 1 архетипы и стек, шаг 2 архитектура, память и GitHub",
+	"imports": ["projectsStore", "UiCard", "UiButton", "UiInput", "UiSelect", "Chip", "ChipSelect", "protocolAdapter"],
+	"props": []
+}

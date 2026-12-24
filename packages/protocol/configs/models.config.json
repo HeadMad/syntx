@@ -1,0 +1,51 @@
+{
+	"version": 1,
+	"models": [
+		{
+			"id": "claude-haiku-5.5",
+			"name": "Claude Haiku 5.5",
+			"vendor": "Anthropic",
+			"summary": "Кодер и архитектор: быстрый, с включёнными размышлениями",
+			"roles": ["coder", "architect"],
+			"toggles": { "thinking": true, "planning": false, "deep_research": false }
+		},
+		{
+			"id": "claude-haiku-4.5",
+			"name": "Claude Haiku 4.5",
+			"vendor": "Anthropic",
+			"summary": "Ревьюер и рутинный код: дёшево и быстро",
+			"roles": ["reviewer", "coder"],
+			"toggles": { "thinking": false, "planning": false, "deep_research": false }
+		},
+		{
+			"id": "gemini-3.5-flash",
+			"name": "Gemini Flash Lite 3.5",
+			"vendor": "Google",
+			"summary": "Архитектор и планировщик: длинный контекст и планирование",
+			"roles": ["architect", "analyst"],
+			"toggles": { "thinking": false, "planning": true, "deep_research": false }
+		}
+	],
+	"roles": [
+		{
+			"id": "architect",
+			"title": "Архитектор",
+			"directive": "Ты — Software Architect. Сначала контракты и границы модулей, потом код. Держи решения простыми, фиксируй их в .ai/STATE.md."
+		},
+		{
+			"id": "coder",
+			"title": "Кодер / Исполнитель",
+			"directive": "Ты — Senior Frontend Engineer. Делай минимальное рабочее изменение, проверяй сборкой и коротко отчитывайся: что сделано, файлы, следующий шаг."
+		},
+		{
+			"id": "reviewer",
+			"title": "Ревьюер / Оптимизатор",
+			"directive": "Ты — Code Reviewer. Ищешь нарушения слоёв, лишний код и регрессии. Замечания — списком с конкретными файлами и строками."
+		},
+		{
+			"id": "analyst",
+			"title": "Аналитик",
+			"directive": "Ты — аналитик и технический писатель. Разбираешь требования, сравниваешь варианты, выдаёшь вывод и план без воды."
+		}
+	]
+}

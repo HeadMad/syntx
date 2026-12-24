@@ -1,34 +1,37 @@
-# PROJECT — Syntx Start Prompt
+# PROJECT — Syntx AI Toolkit
 
 ## Видение
 
-Офлайн-приложение для работы с промптами ИИ: **проекты → промпты → навыки**. В проекте — стартовый промпт (бриф для агента) и системные промпты (роль и правила для модели). Навыки (skills) подключаются к любому промпту и попадают в текст краткой выжимкой. Всё хранится в IndexedDB, приложение ставится как PWA и живёт на `syntx.headmad.ru`.
+Монорепозиторий инструментов для работы с промптами Syntx AI. Ядро — `packages/protocol`: декларативные JSON-конфиги (архетипы проектов, модели и роли, навыки, пакеты правил, схема форм) и компилятор промптов. Клиент — офлайн-PWA `apps/pwa`: мастер проекта и генератор трёх промптов (стартовый, системный общий, системный для модели) с лимитом 4000 символов, блоком Re-auth и шарингом через `#cfg=…`. Браузерное расширение `apps/extension` отложено до следующего этапа.
 
 ## Инварианты
 
-- Стек: SvelteKit 2 + Svelte 5 (runes) + Vite 6, `@sveltejs/adapter-static`, npm.
-- Слои: `src/lib/js` → `svelte/state` → `svelte/ui` → `svelte/features` → `svelte/widgets` → `svelte/pages` → `src/routes`.
-- Каждый модуль: папка + реализация + `<Name>.schema.json` + `index.js`; проверяет `npm run ai:sync`.
-- Модель: `project = { id, name, prompts[] }`, `prompt = { id, name, kind: 'start'|'system', values, skillIds[] }`.
-- Лимит системного промпта — 4000 символов вместе с навыками (`SYSTEM_LIMIT`).
-- Хранилище: IndexedDB `syntx-start-prompt` v2 — `projects`, `skills`, `meta` (+ `sets` только для миграции v1).
-- PWA: `static/manifest.webmanifest`, `static/sw.js`, иконки 192/512 + maskable, регистрация SW в `+layout.svelte` (PROD).
-- Деплой: GitHub Pages, `static/CNAME` = `syntx.headmad.ru`.
-- Секреты — только в `.env` (в `.gitignore`).
+- Монорепозиторий на pnpm (`pnpm-workspace.yaml`: `apps/*`, `packages/*`).
+- Слои PWA: `routes → widgets → features → ui → state → js`; `src/lib/` строго 5 слоёв, без папки `svelte/` и слоя `pages/`.
+- Каждый модуль — папка из 3 файлов (реализация, `*.schema.json`, `index.js`); `pnpm ai:sync` падает при нарушении.
+- Никакого хардкода списков в компонентах: архетипы, модели, роли, навыки, правила и поля форм — только из `packages/protocol/configs`.
+- Промпты собираются чистыми функциями `packages/protocol/compiler/buildPrompts.js`; единственный мост — `apps/pwa/src/lib/js/protocolAdapter`.
+- Лимит системного промпта — 4000 символов; порог жёлтой зоны — 3400.
+- Хранилище: `localStorage` (`syntx-toolkit.projects.v1`, `syntx-toolkit.custom.v1`, `syntx-toolkit.ui.v1`); шаринг — `#cfg=<base64url JSON>`.
+- Стек: SvelteKit 2 + Svelte 5 (руны) + Vite 6, `@sveltejs/adapter-static` (`fallback: '404.html'`), PWA на своём service worker.
+- Деплой: GitHub Pages, `static/CNAME` = `syntx.headmad.ru`; при отсутствии CNAME — `BASE_PATH=/<repo>`.
+- Секреты — только в `.env` (в `.gitignore`) и `/tmp/.gh_token` (chmod 600).
 
 ## Роадмап
 
-- [x] M0. Каркас генератора стартового промпта (слои + схемы + `ai:sync`)
-- [x] M1. Генератор системного промпта
-- [x] M2. Сеты в IndexedDB: CRUD, экспорт/импорт JSON, черновик
-- [x] M3. PWA: манифест, иконки, service worker
-- [x] M4. Кастомный домен `syntx.headmad.ru`
-- [x] M5. Проекты и промпты: экраны «проекты → проект → промпт», тип промпта, навыки и лимит 4000
-- [ ] M6. Шаринг проекта ссылкой (сжатое состояние в `#hash`, без сервера)
-- [ ] M7. Экспорт одного промпта в `.md` из списка
+- [x] M0. Каркас монорепозитория (pnpm workspaces, workflow Pages, ai-sync)
+- [x] M1. Ядро `packages/protocol`: 5 конфигов + компилятор промптов и Re-auth
+- [x] M2. PWA-каркас: SvelteKit 5, adapter-static, manifest, service worker
+- [x] M3. Мастер проекта: шаги 0–2, `⚙️`-стек, режим Простой/Профи
+- [x] M4. Генератор промптов: 3 вкладки, счётчик 4000, Re-auth, шаринг `#cfg=`
+- [ ] M5. `apps/extension`: расширение на общих формах и конфигах протокола
+- [ ] M6. Экспорт проекта в ZIP (README, `.ai/`, `ai-sync`) без сервера
+- [ ] M7. Импорт существующего репозитория по ссылке GitHub (read-only метаданные)
 
 ## Журнал решений
 
-- 2026-12-21 | Проекты вместо сетов | у проекта несколько промптов под разные модели и роли.
-- 2026-12-21 | Навыки — выжимкой в текст | полный SKILL.md не нужен, агенту хватает строки «что делает».
-- 2026-12-21 | Лимит 4000 считается вместе с навыками | системный промпт должен оставаться коротким.
+- 2026-12-24 | Монорепозиторий `syntx-toolkit` | ядро отделено от клиента: расширение и PWA переиспользуют одни конфиги.
+- 2026-12-24 | 5 слоёв без `svelte/` и `pages/` | `+page.svelte` собирает экран из `widgets` и `features`, лишний слой не нужен.
+- 2026-12-24 | Свои роли и навыки — в localStorage, не в протоколе | протокол остаётся декларативным и версионируемым.
+- 2026-12-24 | Шаринг через `#cfg=` без сервера | ссылка мгновенно открывает проект на другом устройстве; PAT по умолчанию вырезан.
+- 2026-12-24 | `allowBuilds: esbuild` в `pnpm-workspace.yaml` | pnpm 12 требует явного разрешения build-скриптов.

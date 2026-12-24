@@ -1,0 +1,12 @@
+{
+	"name": "UiCard",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Карточка-секция с заголовком, подзаголовком и тоном default/accent/warn",
+	"imports": [],
+	"props": [
+		{ "name": "title", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "subtitle", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "tone", "type": "string", "required": false, "defaultValue": "'default'" }
+	]
+}

@@ -1,0 +1,14 @@
+{
+	"name": "ChipSelect",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Мультиселект чипсами: label, hint, опции {id,label,title} и bindable массив id",
+	"imports": ["Chip"],
+	"props": [
+		{ "name": "label", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "hint", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "options", "type": "{id:string;label:string;title?:string}[]", "required": false, "defaultValue": "[]" },
+		{ "name": "value", "type": "string[]", "required": false, "defaultValue": "[]", "isBindable": true },
+		{ "name": "onchange", "type": "function|null", "required": false, "defaultValue": "null" }
+	]
+}

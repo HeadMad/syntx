@@ -1,0 +1,13 @@
+{
+	"name": "CharCounter",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Живой счётчик символов N / 4000 с зелёной, жёлтой и красной индикацией",
+	"imports": [],
+	"props": [
+		{ "name": "count", "type": "number", "required": false, "defaultValue": 0 },
+		{ "name": "limit", "type": "number", "required": false, "defaultValue": 4000 },
+		{ "name": "warnAt", "type": "number", "required": false, "defaultValue": 3400 },
+		{ "name": "hint", "type": "string", "required": false, "defaultValue": "''" }
+	]
+}

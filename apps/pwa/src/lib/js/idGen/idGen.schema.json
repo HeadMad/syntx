@@ -1,0 +1,7 @@
+{
+	"name": "idGen",
+	"type": "utility",
+	"description": "Генератор коротких уникальных id для проектов, модулей и пользовательских ролей",
+	"imports": [],
+	"exports": ["newId"]
+}

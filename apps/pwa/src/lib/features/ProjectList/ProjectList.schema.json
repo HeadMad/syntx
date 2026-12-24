@@ -1,0 +1,8 @@
+{
+	"name": "ProjectList",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Список проектов: открыть, поделиться ссылкой, дублировать, удалить",
+	"imports": ["projectsStore", "UiCard", "UiButton", "clipboard", "protocolAdapter"],
+	"props": [{ "name": "projects", "type": "Project[]", "required": false, "defaultValue": "[]" }]
+}

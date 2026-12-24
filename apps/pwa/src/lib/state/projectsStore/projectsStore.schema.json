@@ -1,0 +1,9 @@
+{
+	"name": "projectsStore",
+	"type": "state",
+	"svelteVersion": 5,
+	"description": "Стор проектов: CRUD, режим Простой/Профи, localStorage и импорт из #cfg=",
+	"imports": ["idGen", "storage", "shareConfig", "protocolAdapter"],
+	"state": ["projects", "activeId", "mode", "ready", "notice", "openRequested"],
+	"methods": ["init", "setMode", "select", "consumeOpen", "create", "patchProject", "patchGithub", "patchPrompts", "duplicate", "remove", "exportConfig", "shareLink", "flash"]
+}

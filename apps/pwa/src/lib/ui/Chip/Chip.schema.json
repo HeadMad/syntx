@@ -1,0 +1,13 @@
+{
+	"name": "Chip",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Чипс-переключатель с активным состоянием и aria-pressed",
+	"imports": [],
+	"props": [
+		{ "name": "label", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "active", "type": "boolean", "required": false, "defaultValue": false },
+		{ "name": "title", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "onclick", "type": "function|null", "required": false, "defaultValue": "null" }
+	]
+}

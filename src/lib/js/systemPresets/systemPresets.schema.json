@@ -1,7 +1,0 @@
-{
-	"name": "systemPresets",
-	"type": "data",
-	"description": "Базовые системные промпты из presets.md: краткое руководство, куда входить и что смотреть",
-	"imports": [],
-	"exports": ["NO_PRESET", "PRESET_NAMES", "SYSTEM_PRESETS", "presetByName"]
-}

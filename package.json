@@ -1,23 +1,14 @@
 {
-	"name": "syntx-start-prompt",
-	"version": "0.3.0",
+	"name": "syntx-toolkit",
+	"version": "1.0.0",
 	"private": true,
 	"type": "module",
-	"description": "Syntx Start Prompt — генератор стартового и системного промптов: сеты в IndexedDB, PWA, GitHub Pages",
+	"description": "Syntx AI Toolkit — монорепозиторий: декларативное ядро промптов (packages/protocol) и офлайн-PWA-мастер проектов (apps/pwa)",
+	"packageManager": "pnpm@12.30.1",
 	"scripts": {
-		"dev": "vite dev",
-		"build": "vite build",
-		"preview": "vite preview",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json",
-		"ai:sync": "node scripts/ai-sync.mjs"
-	},
-	"devDependencies": {
-		"@sveltejs/adapter-static": "^3.0.11",
-		"@sveltejs/kit": "^2.70.4",
-		"@sveltejs/vite-plugin-svelte": "^5.1.1",
-		"svelte": "^5.63.0",
-		"svelte-check": "^4.8.1",
-		"typescript": "^5.9.0",
-		"vite": "^6.4.6"
+		"dev": "pnpm --filter pwa dev",
+		"build": "pnpm --filter pwa build",
+		"check": "pnpm --filter pwa check",
+		"ai:sync": "node scripts/ai-sync.js"
 	}
 }

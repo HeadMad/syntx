@@ -2,16 +2,17 @@
 
 ## Сделано (последняя задача)
 
-- Экранная модель: главная — список проектов; проект — список промптов; промпт — форма по типу (`kind: start | system`). Тип выбирается при создании промпта, название обязательно, в списке тип помечен бейджем.
-- js: новые `skills` (каталог 26 навыков + раздел «## Навыки»), `systemPresets` (4 базовых промпта в `presets.md`), `promptModel` (лимит 4000 вместе с навыками, compose/fit), `projectModel`; удалены `systemFields`, `setFactory`, `templates/system.md`; `idb` → v2 (`projects`, `skills`, `meta`, `sets` для миграции); в `renderPrompt` флаг `HAS_SKILLS` вместо `MODEL_EXAMPLES`.
-- Стор `generatorState`: `view` (projects/project/prompt), CRUD проектов и промптов, навыки (встроенные + свои в IndexedDB), базовые промпты, экспорт/импорт JSON, миграция сетов v1 → проекты, автосохранение с дебаунсом 350 мс.
-- UI: удалены `UiTabs`, `SetsPanel`, `GeneratorHeader`, `GeneratorWorkspace`, `GeneratorPage`; добавлены `UiBrand`, `ProjectList`, `PromptList`, `SkillsPicker`, `SystemPromptForm`, `ScreenHeader`, страницы `ProjectsPage`, `ProjectPage`, `PromptPage`; `PromptPreview` и `UiSelect`/`UiTextarea` стали универсальными.
-- Подводные камни: `commitDraft` из `$effect` только через `setTimeout` (читает `projects` → цикл); `values` системного промпта — `{ PRESET, TEXT }`, лимит считается как `TEXT + skillsSection`.
+- Репозиторий перестроен в монорепозиторий `syntx-toolkit` на pnpm: `packages/protocol`, `apps/pwa`, `apps/extension` (заглушка), `scripts/ai-sync.js` (каркас из ТЗ), новый workflow `deploy-pages.yml`.
+- `packages/protocol`: 5 конфигов (`archetypes`, `models`, `skills` с PonyTail/schema-first/context-diet, `rules` core/styles/state/js, `forms.schema.json`) + `compiler/buildPrompts.js` (3 промпта, Re-auth, лимит 4000, `shrinkHint`).
+- `apps/pwa`: SvelteKit 5 + adapter-static (`fallback: '404.html'`, `BASE_PATH`), PWA (manifest, `src/service-worker.js`, иконки), 5 слоёв без `svelte/` и `pages/`: js (5 модулей), state (2), ui (10), features (4), widgets (1), роуты `/` и `/project`.
+- Функционал: мастер (формат → архетип/стек `⚙️` → архитектура/память/GitHub по `forms.schema.json`), генератор 3 вкладок, `CharCounter` (зелёный/жёлтый/красный), Re-auth, шаринг `#cfg=`, режим Простой/Профи, свои роли и навыки.
+- Документация переписана: README, PROJECT.md, CLAUDE.md, `docs/ARCHITECTURE.md`.
+- Подводные камни: pnpm 12 не читает поле `pnpm` в package.json — `allowBuilds: esbuild` в `pnpm-workspace.yaml`; без `class:` и `{@const}`; CSS-переменные из `app.css`.
 
 ## Проверка
 
-- `npm run ai:sync` — модули валидны; `npm run check` — 0/0; `npm run build` — ок.
+- `pnpm ai:sync` — модули валидны; `pnpm --filter pwa check` — 0/0; `pnpm --filter pwa build` — ок; preview отдаёт `/` и `/project/` (200).
 
 ## Следующий шаг
 
-- M5: шаринг проекта ссылкой (`#hash`, сжатый JSON) без сервера.
+- M5: `apps/extension` на общих формах и конфигах протокола (см. PROJECT.md).

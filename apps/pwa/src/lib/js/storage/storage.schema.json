@@ -1,0 +1,7 @@
+{
+	"name": "storage",
+	"type": "utility",
+	"description": "Безопасная обёртка localStorage: JSON-чтение и запись без падений в приватном режиме",
+	"imports": [],
+	"exports": ["readJson", "writeJson", "removeKey"]
+}

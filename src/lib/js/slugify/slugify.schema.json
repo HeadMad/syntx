@@ -1,7 +1,0 @@
-{
-	"name": "slugify",
-	"type": "utility",
-	"description": "Преобразует строку в безопасное имя файла (slug)",
-	"imports": [],
-	"exports": ["slugify"]
-}

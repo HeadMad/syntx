@@ -1,0 +1,25 @@
+{
+	"name": "pwa",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Syntx AI Toolkit — офлайн-PWA: мастер проектов и генератор промптов",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json"
+	},
+	"dependencies": {
+		"@syntx/protocol": "workspace:*"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-static": "^3.0.11",
+		"@sveltejs/kit": "^2.70.4",
+		"@sveltejs/vite-plugin-svelte": "^5.1.1",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.1",
+		"typescript": "^5.9.0",
+		"vite": "^6.4.6"
+	}
+}

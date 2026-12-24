@@ -1,7 +1,0 @@
-{
-	"name": "fieldVisibility",
-	"type": "utility",
-	"description": "Фильтрует поля формы по условиям visibleIf: equals, startsWith, includes",
-	"imports": [],
-	"exports": ["isFieldVisible", "visibleOf"]
-}

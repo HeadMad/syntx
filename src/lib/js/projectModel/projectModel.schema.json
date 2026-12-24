@@ -1,7 +1,0 @@
-{
-	"name": "projectModel",
-	"type": "utility",
-	"description": "Проект: имя и список промптов; фабрика, клонирование, нормализация",
-	"imports": ["promptModel"],
-	"exports": ["newProjectId", "newProject", "cloneProject", "normalizeProject"]
-}

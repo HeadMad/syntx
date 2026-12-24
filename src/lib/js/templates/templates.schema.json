@@ -1,7 +1,0 @@
-{
-	"name": "templates",
-	"type": "data",
-	"description": "Мастер-шаблон стартового промпта (start.md) с условными блоками и плейсхолдерами",
-	"imports": [],
-	"exports": ["startTemplate"]
-}

@@ -1,7 +1,0 @@
-{
-	"name": "renderPrompt",
-	"type": "utility",
-	"description": "Рендер промпта из шаблона: условные блоки по флагам (включая HAS_SKILLS) и подстановка плейсхолдеров",
-	"imports": [],
-	"exports": ["promptFlags", "renderPrompt", "unfilledKeys"]
-}

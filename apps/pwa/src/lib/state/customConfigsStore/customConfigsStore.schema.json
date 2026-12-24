@@ -1,0 +1,9 @@
+{
+	"name": "customConfigsStore",
+	"type": "state",
+	"svelteVersion": 5,
+	"description": "Стор пользовательских конфигов: свои роли, навыки и технологии в localStorage",
+	"imports": ["idGen", "storage"],
+	"state": ["roles", "skills", "ready"],
+	"methods": ["init", "addRole", "removeRole", "addSkill", "removeSkill"]
+}

@@ -1,45 +1,54 @@
 # Архитектура
 
-Слои: `src/lib/js` → `svelte/state` → `svelte/ui` → `svelte/features` → `svelte/widgets` → `svelte/pages` → `src/routes`.
+## Монорепозиторий
 
 ```
-src/lib/js/                  чистые функции и данные, без Svelte и DOM
-  startFields/               поля стартового промпта: группы, селекты, тексты, дефолты
-  fieldVisibility/           visibleIf: equals / startsWith / includes
-  renderPrompt/              условные блоки {{#if FLAG}} + подстановка {{KEY}}
-  patScopes/                 права fine-grained PAT по опциям формы
-  templates/                 start.md — мастер-шаблон стартового промпта
-  idb/                       обёртка IndexedDB v2 (projects, skills, meta, sets)
-  skills/                    каталог навыков, выжимки, раздел «## Навыки»
-  systemPresets/             presets.md — базовые системные промпты
-  promptModel/               промпт: фабрика, лимит 4000, compose/fit, миграция полей
-  projectModel/              проект: имя + список промптов
-  slugify/                   имя файла из строки
-
-src/lib/svelte/state/        generatorState (руны): экраны, проекты, промпты, навыки
-src/lib/svelte/ui/           UiButton, UiCard, UiField, UiInput, UiSelect, UiTextarea, UiBrand
-src/lib/svelte/features/     PromptForm, AccessHints, PromptPreview, SkillsPicker,
-                             ProjectList, PromptList, SystemPromptForm
-src/lib/svelte/widgets/      ScreenHeader
-src/lib/svelte/pages/        ProjectsPage, ProjectPage, PromptPage
-src/routes/                  +layout (SW), +page → выбор страницы по state.view
+packages/protocol/   @syntx/protocol: configs/*.json + compiler/buildPrompts.js (чистые функции)
+apps/pwa/            SvelteKit 5 + adapter-static, офлайн-PWA
+apps/extension/      заглушка под будущее расширение
+scripts/ai-sync.js   валидатор модулей + .ai/MAP.md
 ```
 
-## Правила
+PWA зависит от протокола только через `$lib/js/protocolAdapter` (конфиги, разрешение id → объекты, видимость полей, сборка промптов).
 
-- Импорт только вниз и только через barrel `index.js`, по алиасу `$lib/...`.
-- Соседи по слою друг друга не импортируют (общий код — в модуль ниже).
-- Модули `src/lib/js` могут импортировать друг друга: это чистые функции без Svelte.
-- Каждый модуль: папка + реализация + `<Name>.schema.json` + `index.js`; проверяет `npm run ai:sync`.
-- `routes/` — тонкий: выбор страницы + `svelte:head`. Без логики.
+## Слои PWA
 
-## Экраны
+```
+apps/pwa/src/lib/
+  js/        protocolAdapter, storage, shareConfig, clipboard, idGen   — чистые функции, без Svelte/DOM
+  state/     projectsStore.svelte.js, customConfigsStore.svelte.js    — классы на рунах, персист в localStorage
+  ui/        UiButton, UiCard, UiInput, UiTextarea, UiSelect, Chip, ChipSelect,
+             CharCounter, CopyCard, ModeToggle                         — атомарные примитивы
+  features/  ProjectList, ProjectWizard, PromptGenerator, ReauthBox   — функциональные блоки
+  widgets/   WorkspaceLayout                                          — каркас экрана: шапка, режим, шаринг, Re-auth
+apps/pwa/src/routes/
+  +layout.js    prerender = true, trailingSlash = 'always'
+  +layout.svelte app.css + init сторов + тост
+  +page.svelte  WorkspaceLayout → ProjectList + ProjectWizard (и редирект после импорта #cfg)
+  project/+page.svelte  WorkspaceLayout(showReauth) → PromptGenerator
+```
 
-1. `ProjectsPage` — список проектов, «+ Добавить проект», дублирование/удаление, экспорт/импорт JSON.
-2. `ProjectPage` — список промптов проекта с бейджем типа; «+ Добавить промпт» → название + тип (`start`/`system`).
-3. `PromptPage` — форма по типу (стартовый: поля + права PAT; системный: базовый промпт + textarea), `SkillsPicker`, `PromptPreview`.
+Правило импортов: строго вниз `routes → widgets → features → ui → state → js`, соседи по слою не импортируют друг друга, импорт только через barrel `index.js` по `$lib/...`.
+
+## Модуль
+
+Каждая папка слоя — 3 файла: реализация, `<Name>.schema.json` (`description` одним предложением + props/state/methods/imports), `index.js`. `pnpm ai:sync` проверяет наличие и генерирует `.ai/MAP.md`.
+
+## Данные
+
+- `localStorage`: `syntx-toolkit.projects.v1` (проекты), `syntx-toolkit.custom.v1` (свои роли и навыки), `syntx-toolkit.ui.v1` (режим и активный проект).
+- Модель проекта: `{ id, name, format, rootName, modules[], atomicArch, rules[], memory, github{enabled,repoUrl,branch,tokenPath,pat}, prompts{scenario,task,entry,startSkills,startRules,modelId,roleId,modelSkills} }`.
+- Шаринг: `buildShareUrl` кодирует проект в `#cfg=<base64url>`; при загрузке `projectsStore.init()` импортирует его и открывает `/project/?id=…`.
 
 ## Промпты
 
-- Стартовый: `templates/start.md`, поля `startFields`, флаги `DEPLOY_PAGES`, `DEPLOY_VPS`, `DEPLOY_HOSTED`, `GITHUB_PRIVATE`, `HAS_SKILLS`.
-- Системный: `values = { PRESET, TEXT }`, базовый текст из `systemPresets/presets.md`, лимит 4000 символов вместе с навыками.
+- Стартовый: сценарий + задача + точка входа + навыки + пакеты правил.
+- Системный (общий): стек, слои, `.ai/`, GitHub/токен, запреты.
+- Системный (для модели): роль, тумблеры Syntx AI, проект, навыки, правила.
+- Лимит 4000 символов (`SYSTEM_LIMIT`), жёлтая зона с 3400; `CharCounter` + `limitInfo` + `shrinkHint`.
+
+## PWA и деплой
+
+- `src/service-worker.js` (SvelteKit `$service-worker`): precache `build + files + prerendered`, network-first для навигации.
+- `adapter-static({ fallback: '404.html' })`, `BASE_PATH` из env (`''`, если есть `static/CNAME`).
+- Workflow: install → ai:sync → check → build → upload-pages-artifact@v3 → deploy-pages@v4.
