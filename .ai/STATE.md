@@ -1,18 +1,17 @@
-# AI State
+# STATE
 
-## Сделано (последняя задача)
+## Сделано
+- Поэтапный мастер создания проекта: шаг 0 формат (простой/моно), шаг 1 тип проекта + редактор стека с кэшем по архетипу, шаг 2 название/настройки.
+- Переключатель режима Simple/Pro с подсказкой в шапке (ModeToggle).
+- Лаконичный степпер (круглые цифры + заголовок активного шага ниже).
+- Material Symbols Outlined: подключён шрифт в app.html, добавлен UiIcon; эмодзи убраны из UI.
+- Действия проекта (поделиться/дублировать/удалить) спрятаны в поповер по иконке more_vert (UiPopover, ProjectList).
+- Технологичный редизайн (app.css, WorkspaceLayout, +page.svelte).
 
-- Репозиторий перестроен в монорепозиторий `syntx-toolkit` на pnpm: `packages/protocol`, `apps/pwa`, `apps/extension` (заглушка), `scripts/ai-sync.js` (каркас из ТЗ), новый workflow `deploy-pages.yml`.
-- `packages/protocol`: 5 конфигов (`archetypes`, `models`, `skills` с PonyTail/schema-first/context-diet, `rules` core/styles/state/js, `forms.schema.json`) + `compiler/buildPrompts.js` (3 промпта, Re-auth, лимит 4000, `shrinkHint`).
-- `apps/pwa`: SvelteKit 5 + adapter-static (`fallback: '404.html'`, `BASE_PATH`), PWA (manifest, `src/service-worker.js`, иконки), 5 слоёв без `svelte/` и `pages/`: js (5 модулей), state (2), ui (10), features (4), widgets (1), роуты `/` и `/project`.
-- Функционал: мастер (формат → архетип/стек `⚙️` → архитектура/память/GitHub по `forms.schema.json`), генератор 3 вкладок, `CharCounter` (зелёный/жёлтый/красный), Re-auth, шаринг `#cfg=`, режим Простой/Профи, свои роли и навыки.
-- Документация переписана: README, PROJECT.md, CLAUDE.md, `docs/ARCHITECTURE.md`.
-- Подводные камни: pnpm 12 не читает поле `pnpm` в package.json — `allowBuilds: esbuild` в `pnpm-workspace.yaml`; без `class:` и `{@const}`; CSS-переменные из `app.css`.
-
-## Проверка
-
-- `pnpm ai:sync` — модули валидны; `pnpm --filter pwa check` — 0/0; `pnpm --filter pwa build` — ок; preview отдаёт `/` и `/project/` (200).
+## Измененные файлы
+- apps/pwa/src/app.css, app.html, routes/+page.svelte
+- apps/pwa/src/lib/ui/{UiIcon,UiPopover}/(new), ModeToggle, features/ProjectList, ProjectWizard, widgets/WorkspaceLayout, js/protocolAdapter
+- .ai/MAP.md
 
 ## Следующий шаг
-
-- M5: `apps/extension` на общих формах и конфигах протокола (см. PROJECT.md).
+- Проверить деплой на GitHub Pages после push.

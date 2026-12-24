@@ -1,0 +1,12 @@
+{
+	"name": "UiIcon",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Обёртка Material Symbols Outlined для технологичных иконок без эмодзи",
+	"imports": [],
+	"props": [
+		{ "name": "name", "type": "string", "required": false, "defaultValue": "'info'" },
+		{ "name": "size", "type": "number", "required": false, "defaultValue": 20 },
+		{ "name": "class", "type": "string", "required": false, "defaultValue": "''" }
+	]
+}

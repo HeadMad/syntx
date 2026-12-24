@@ -30,9 +30,25 @@ export const LIMIT = SYSTEM_LIMIT;
 export const WARN_AT = SYSTEM_WARN;
 export const SCENARIO_LIST = SCENARIOS;
 
+/** Мапа иконок Material Symbols для архетипов. */
+export const ARCHETYPE_ICONS = {
+	'web-pwa': 'globe',
+	'mobile-capacitor': 'smartphone',
+	'tma': 'send',
+	'tg-bot': 'smart_toy',
+	'backend-api': 'dns',
+	'lib-cli': 'inventory_2',
+	'custom': 'code'
+};
+
 /** Архетип по id. */
 export function archetypeById(id) {
 	return ARCHETYPES.find((item) => item.id === id) ?? null;
+}
+
+/** Иконка архетипа. */
+export function archetypeIcon(id) {
+	return ARCHETYPE_ICONS[id] ?? 'folder';
 }
 
 /** Модель по id. */
@@ -115,7 +131,7 @@ export function newModule(archetypeId = 'web-pwa', path = '', id = '') {
 	};
 }
 
-/** Сбрасывает стек модуля на дефолтный для архетипа. */
+/** Сбрасывает стек модуля на дефолтный для архетипа, сохраняя state, если он уже кастомизировался. */
 export function resetStack(module, archetypeId) {
 	const archetype = archetypeById(archetypeId);
 	return {

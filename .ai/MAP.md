@@ -19,7 +19,9 @@
 - `ModeToggle/` (`ModeToggle.svelte`) — Переключатель режима интерфейса Простой / Профи
 - `UiButton/` (`UiButton.svelte`) — Кнопка с вариантами primary, ghost, danger
 - `UiCard/` (`UiCard.svelte`) — Карточка-секция с заголовком, подзаголовком и тоном default/accent/warn
+- `UiIcon/` (`UiIcon.svelte`) — Обёртка Material Symbols Outlined для технологичных иконок без эмодзи
 - `UiInput/` (`UiInput.svelte`) — Однострочное поле ввода с bindable value и обработчиками input/change
+- `UiPopover/` (`UiPopover.svelte`) — Контейнер поповера с автозакрытием при клике снаружи
 - `UiSelect/` (`UiSelect.svelte`) — Селект со строковыми или объектными опциями и bindable value
 - `UiTextarea/` (`UiTextarea.svelte`) — Многострочное поле ввода с bindable value и опциональным maxlength
 
