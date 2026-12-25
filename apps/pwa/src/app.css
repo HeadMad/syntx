@@ -1,22 +1,23 @@
+/* GitHub Design System palette */
 :root {
-	--c-bg: #f8f9fc;
+	--c-bg: #f6f8fa;
 	--c-surface: #ffffff;
-	--c-surface-2: #f1f3f7;
-	--c-surface-3: #e5e9f0;
-	--c-border: #d4dbe5;
-	--c-border-subtle: #e2e8f0;
-	--c-text: #0f172a;
-	--c-muted: #64748b;
-	--c-accent: #2563eb;
-	--c-accent-hover: #1d4ed8;
+	--c-surface-2: #f1f3f5;
+	--c-surface-3: #e1e4e8;
+	--c-border: #d0d7de;
+	--c-border-subtle: #eaeef2;
+	--c-text: #24292f;
+	--c-muted: #57606a;
+	--c-accent: #0969da;
+	--c-accent-hover: #0353a4;
 	--c-accent-text: #ffffff;
-	--c-code-bg: #090d16;
-	--c-code-text: #e2e8f0;
-	--c-warn-bg: #fef9c3;
-	--c-warn-border: #fde047;
-	--c-warn-text: #854d0e;
-	--c-ok-text: #16a34a;
-	--c-over-text: #dc2626;
+	--c-code-bg: #f6f8fa;
+	--c-code-text: #24292f;
+	--c-warn-bg: #fff8c5;
+	--c-warn-border: #fae17d;
+	--c-warn-text: #9a6700;
+	--c-ok-text: #1a7f37;
+	--c-over-text: #cf222e;
 
 	--sp-1: 4px;
 	--sp-2: 8px;
@@ -30,51 +31,43 @@
 	--fs-md: 14px;
 	--fs-lg: 16px;
 	--fs-xl: 20px;
-	--fs-2l: 26px;
+	--fs-2l: 24px;
 
-	--r-sm: 8px;
-	--r-md: 12px;
-	--r-lg: 16px;
+	--r-sm: 6px;
+	--r-md: 8px;
+	--r-lg: 12px;
 
-	--font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
 
-	--dur-fast: 150ms;
-	--shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-	--shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.07);
-	--shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+	--dur-fast: 120ms;
+	--shadow-sm: 0 1px 0 rgba(27, 31, 35, 0.04);
+	--shadow-md: 0 3px 6px rgba(140, 149, 159, 0.15);
+	--shadow-lg: 0 8px 24px rgba(140, 149, 159, 0.2);
 }
 
 :root[data-theme='dark'] {
-		--c-bg: #0b0f17;
-		--c-surface: #121824;
-		--c-surface-2: #1b2230;
-		--c-surface-3: #252e40;
-		--c-border: #2e3b50;
-		--c-border-subtle: #222d3d;
-		--c-text: #f1f5f9;
-		--c-muted: #94a3b8;
-		--c-accent: #3b82f6;
-		--c-accent-hover: #60a5fa;
-		--c-accent-text: #050b14;
-		--c-code-bg: #070a10;
-		--c-code-text: #f8fafc;
-		--c-warn-bg: #3b2e0c;
-		--c-warn-border: #ca8a04;
-		--c-warn-text: #fef08a;
-		--c-ok-text: #4ade80;
-		--c-over-text: #f87171;
-		--shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
-		--shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4);
-	--shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5);
-}
-
-:root {
-	color-scheme: light;
-}
-
-:root[data-theme='dark'] {
-	color-scheme: dark;
+	--c-bg: #0d1117;
+	--c-surface: #161b22;
+	--c-surface-2: #21262d;
+	--c-surface-3: #30363d;
+	--c-border: #30363d;
+	--c-border-subtle: #21262d;
+	--c-text: #c9d1d9;
+	--c-muted: #8b949e;
+	--c-accent: #2f81f7;
+	--c-accent-hover: #388bfd;
+	--c-accent-text: #ffffff;
+	--c-code-bg: #0d1117;
+	--c-code-text: #c9d1d9;
+	--c-warn-bg: #bb800926;
+	--c-warn-border: #bb800966;
+	--c-warn-text: #e3b341;
+	--c-ok-text: #3fb950;
+	--c-over-text: #f85149;
+	--shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.2);
+	--shadow-md: 0 3px 6px rgba(0, 0, 0, 0.3);
+	--shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
 *,
@@ -108,6 +101,11 @@ textarea {
 
 a {
 	color: var(--c-accent);
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
 }
 
 code {

@@ -1,10 +1,15 @@
 # STATE
 
 ## Сделано
-- Исправлена ошибка `ThemeToggle is not defined`: импорт компонента перенесён внутрь `<script>` в `WorkspaceLayout.svelte` (ранее был вставлен перед тегом).
-- Сборка и проверка успешны (0 ошибок).
+- Дизайн реорганизован под дизайн-систему GitHub (светлая и тёмная темы: цвета фона, поверхностей, границ, акцентов и кнопок в стиле GitHub).
+- Кнопки в шапке (иконка закрытия, меню действий, переключение темы) переведены на новый вариант `variant="icon-plain"` — без обводки, без фона, с мягкой подсветкой при наведении.
+- Выполнена проверка и сборка (`pnpm --filter pwa build`).
 
-## Изменённые файлы
+## Измененные файлы
+- apps/pwa/src/app.css
+- apps/pwa/src/lib/ui/UiButton/UiButton.svelte
+- apps/pwa/src/lib/ui/UiMenu/UiMenu.svelte
+- apps/pwa/src/lib/ui/ThemeToggle/ThemeToggle.svelte
 - apps/pwa/src/lib/widgets/WorkspaceLayout/WorkspaceLayout.svelte
 - .ai/MAP.md
 

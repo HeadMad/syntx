@@ -2,7 +2,7 @@
 	import UiButton from '$lib/ui/UiButton/index.js';
 	import UiIcon from '$lib/ui/UiIcon/index.js';
 
-	let { items = [], icon = 'more_vert', title = 'Действия', variant = 'ghost' } = $props();
+	let { items = [], icon = 'more_vert', title = 'Действия', variant = 'icon-plain' } = $props();
 
 	let btn = $state(null);
 	let pop = $state(null);
