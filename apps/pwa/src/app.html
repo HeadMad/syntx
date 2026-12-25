@@ -19,9 +19,11 @@
 	</head>
 	<script>
 			try {
-				const t = localStorage.getItem('syntx-toolkit.theme.v1') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+				const t = localStorage.getItem('syntx-toolkit.theme.v1') || 'light';
 				document.documentElement.dataset.theme = t;
-			} catch (e) {}
+			} catch (e) {
+				document.documentElement.dataset.theme = 'light';
+			}
 		</script>
 		<body data-sveltekit-preload-data="hover">
 		<div style="display: contents">%sveltekit.body%</div>

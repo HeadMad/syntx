@@ -1,15 +1,13 @@
 # STATE
 
 ## Сделано
-- Устранен белый экран при загрузке: добавлен синхронный скрипт установки темы (`data-theme`) в `app.html` до рендеринга тела страницы.
-- Инициализация `themeStore` и сторов в `+layout.svelte` обернута в защитные блоки `try/catch` (выполняется как синхронно, так и в `onMount`).
-- Выполнена проверка `pnpm --filter pwa check` (0 ошибок) и успешная сборка.
+- Исправлен дефолт темы: инлайн-скрипт в `app.html` и `themeStore` теперь по умолчанию используют светлую тему (`light`), если в localStorage ничего не сохранено (устранено принудительное применение тёмного экрана при первом открытии).
+- Проверена сборка (`pnpm --filter pwa build` успешна).
 
 ## Измененные файлы
 - apps/pwa/src/app.html
 - apps/pwa/src/lib/state/themeStore/themeStore.svelte.js
-- apps/pwa/src/routes/+layout.svelte
-- .ai/MAP.md
+- .ai/STATE.md
 
 ## Следующий шаг
 - Проверить деплой на GitHub Pages.
