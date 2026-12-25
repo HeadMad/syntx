@@ -64,36 +64,21 @@
 <header class="top">
 	{#if wizard}
 		<div class="wizard-head">
-			<UiButton variant="icon-plain" title="Закрыть проект" onclick={() => {
-				if (confirm('Закрыть редактор проекта? Все несохраненные изменения будут потеряны.')) {
-					onback?.();
-				}
-			}}>
+			<UiButton
+				variant="icon-plain"
+				title="Закрыть проект"
+				onclick={() => {
+					if (confirm('Закрыть редактор проекта? Все несохранённые изменения будут потеряны.')) {
+						onback?.();
+					}
+				}}
+			>
 				<UiIcon name="close" size={20} />
 			</UiButton>
-			<div class="stepper" aria-label="Шаги мастера">
-				{#each stepTitles as _, s}
-					<button
-						type="button"
-						class={s === step ? 'sdot active' : s > step ? 'sdot' : 'sdot done'}
-						title={stepTitles[s] ?? ''}
-						aria-label="Шаг {s + 1}: {stepTitles[s] ?? ''}"
-						onclick={() => onstep?.(s)}
-					>
-						{#if s < step}
-							<UiIcon name="check" size={14} />
-						{:else}
-							<span>{s + 1}</span>
-						{/if}
-					</button>
-					{#if s < stepTitles.length - 1}
-						<span class={s < step ? 'sline done' : 'sline'} aria-hidden="true"></span>
-					{/if}
-				{/each}
+			<div class="wizard-titles">
+				<span class="wizard-title">{stepTitles[step] ?? ''}</span>
+				<span class="wizard-tag">Шаг {step + 1} из {stepTitles.length}</span>
 			</div>
-			{#if stepTitles[step]}
-				<span class="wizard-title">{stepTitles[step]}</span>
-			{/if}
 		</div>
 		<div class="controls">
 			<ThemeToggle />
@@ -158,7 +143,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--sp-3);
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		padding: var(--sp-3) var(--sp-5);
 		border-bottom: 1px solid var(--c-border);
 		background: var(--c-surface);
@@ -221,66 +206,39 @@
 	.wizard-head {
 		display: flex;
 		align-items: center;
-		gap: var(--sp-3);
-		min-width: 0;
-	}
-
-	.stepper {
-		display: flex;
-		align-items: center;
 		gap: var(--sp-2);
+		min-width: 0;
+		flex: 1 1 auto;
 	}
 
-	.sdot {
-		width: 30px;
-		height: 30px;
-		border-radius: 50%;
-		border: 1px solid var(--c-border);
-		background: var(--c-surface-2);
-		color: var(--c-muted);
-		display: grid;
-		place-items: center;
-		font-size: var(--fs-xs);
-		font-weight: 600;
-		cursor: pointer;
-		transition: all var(--dur-fast);
-	}
-
-	.sdot.active {
-		background: var(--c-accent);
-		border-color: var(--c-accent);
-		color: var(--c-accent-text);
-	}
-
-	.sdot.done {
-		background: var(--c-surface-3);
-		border-color: var(--c-accent);
-		color: var(--c-accent);
-	}
-
-	.sline {
-		width: 28px;
-		height: 2px;
-		background: var(--c-border);
-	}
-
-	.sline.done {
-		background: var(--c-accent);
+	.wizard-titles {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		line-height: 1.2;
 	}
 
 	.wizard-title {
-		font-size: var(--fs-sm);
-		color: var(--c-muted);
+		font-size: var(--fs-lg);
+		font-weight: 600;
+		color: var(--c-text);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	.wizard-tag {
+		font-size: var(--fs-xs);
+		color: var(--c-muted);
+		white-space: nowrap;
 	}
 
 	.controls {
 		display: flex;
 		align-items: center;
 		gap: var(--sp-2);
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		flex: none;
 	}
 
 	.share-banner {
@@ -340,10 +298,6 @@
 		.share-banner {
 			padding-left: var(--sp-3);
 			padding-right: var(--sp-3);
-		}
-
-		.wizard-title {
-			display: none;
 		}
 	}
 </style>

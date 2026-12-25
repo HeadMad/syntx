@@ -48,7 +48,15 @@
 			repoUrl: p.github?.repoUrl ?? '',
 			branch: p.github?.branch ?? 'main',
 			tokenPath: p.github?.tokenPath ?? '/tmp/.gh_token',
-			pat: p.github?.pat ?? ''
+			pat: p.github?.pat ?? '',
+			scenario: p.prompts?.scenario,
+			task: p.prompts?.task ?? '',
+			entry: p.prompts?.entry ?? '',
+			startSkills: [...(p.prompts?.startSkills ?? [])],
+			startRules: [...(p.prompts?.startRules ?? [])],
+			modelId: p.prompts?.modelId,
+			roleId: p.prompts?.roleId,
+			modelSkills: [...(p.prompts?.modelSkills ?? [])]
 		};
 	}
 
@@ -59,16 +67,6 @@
 		}
 		return cache;
 	}
-
-	let draft = $state(project ? draftFromProject(project) : defaultDraft());
-	let error = $state('');
-	const editing = $derived(Boolean(project));
-	const isMono = $derived(draft.format === 'mono');
-
-	let stackCache = $state(project ? cacheFromDraft(draft) : {});
-
-	const ruleOptions = $derived(RULES.filter((pack) => !pack.always));
-	const activeModule = $derived(draft.modules[0]);
 
 	function defaultDraft() {
 		const mod = newModule('web-pwa');
@@ -88,6 +86,17 @@
 		};
 	}
 
+	let draft = $state(project ? draftFromProject(project) : defaultDraft());
+	let error = $state('');
+	const editing = $derived(Boolean(project));
+	const isMono = $derived(draft.format === 'mono');
+
+	let stackCache = $state(project ? cacheFromDraft(draft) : {});
+
+	const ruleOptions = $derived(RULES.filter((pack) => !pack.always));
+	const activeModule = $derived(draft.modules[0]);
+	const modulesList = $derived(isMono ? draft.modules : [activeModule]);
+
 	function pickFormat(format) {
 		draft.format = format;
 	}
@@ -103,6 +112,7 @@
 			module.lang = reset.lang;
 			stackCache[archetypeId] = [...module.stack];
 		}
+		if (draft.format === 'single') draft.atomicArch = archetypeId !== 'custom';
 	}
 
 	function toggleTech(module, tech) {
@@ -178,106 +188,81 @@
 </script>
 
 <div class="wizard-wrap">
-	<UiCard>
-		<div class="stepper-head">
-			{#if !headerStepper}
-				<div class="dots">
-					{#each Array(TOTAL) as _, s}
-						<button
-							type="button"
-							class={step === s ? 'dot active' : step > s ? 'dot done' : 'dot'}
-							onclick={() => (step = s)}
-							aria-label="Шаг {s + 1}: {WIZARD_STEPS[s]}"
-							title="Шаг {s + 1}: {WIZARD_STEPS[s]}"
-						>
-							{#if step > s}
-								<UiIcon name="check" size={14} />
-							{:else}
-								<span>{s + 1}</span>
-							{/if}
-						</button>
-						{#if s < TOTAL - 1}
-							<div class={step > s ? 'line done' : 'line'} aria-hidden="true"></div>
-						{/if}
-					{/each}
-				</div>
-			{/if}
-			<div class="step-title-block">
-				<span class="step-badge">Шаг {step + 1} из {TOTAL}</span>
-				<h2>{WIZARD_STEPS[step]}</h2>
+	{#if step === 0}
+		<UiCard title="Формат репозитория" subtitle="Выберите структуру репозитория под ваш проект">
+			<div class="format-grid">
+				<button
+					type="button"
+					class={draft.format === 'single' ? 'format-card active' : 'format-card'}
+					onclick={() => pickFormat('single')}
+				>
+					<div class="f-icon"><UiIcon name="folder" size={28} /></div>
+					<div class="f-text">
+						<strong>Простой проект</strong>
+						<span>Одиночный репозиторий под одно приложение или сервис</span>
+					</div>
+					<div class="radio"><span class="bullet"></span></div>
+				</button>
+				<button
+					type="button"
+					class={draft.format === 'mono' ? 'format-card active' : 'format-card'}
+					onclick={() => pickFormat('mono')}
+				>
+					<div class="f-icon"><UiIcon name="account_tree" size={28} /></div>
+					<div class="f-text">
+						<strong>Монорепозиторий</strong>
+						<span>Несколько приложений и пакетов (apps/*, packages/*) в одном месте</span>
+					</div>
+					<div class="radio"><span class="bullet"></span></div>
+				</button>
 			</div>
-		</div>
+		</UiCard>
+	{:else if step === 1}
+		<UiCard title="Название проекта">
+			<label class="field">
+				<span class="label">Название проекта</span>
+				<UiInput placeholder="Например: syntx-toolkit" bind:value={draft.name} />
+			</label>
+		</UiCard>
 
-		<div class="step-content">
-			{#if step === 0}
+		{#if isMono}
+			<UiCard title="Монорепозиторий" subtitle="Имя корня и список подмодулей">
 				<div class="block">
-					<p class="desc">Выберите структуру репозитория под ваш проект.</p>
-					<div class="format-grid">
-						<button
-							type="button"
-							class={draft.format === 'single' ? 'format-card active' : 'format-card'}
-							onclick={() => pickFormat('single')}
-						>
-							<div class="f-icon"><UiIcon name="folder" size={28} /></div>
-							<div class="f-text">
-								<strong>Простой проект</strong>
-								<span>Одиночный репозиторий под одно приложение или сервис</span>
+					<label class="field">
+						<span class="label">Имя корня монорепозитория</span>
+						<UiInput placeholder="syntx-toolkit" bind:value={draft.rootName} />
+					</label>
+					<div class="list-block">
+						<span class="label">Структура подмодулей</span>
+						{#each draft.modules as module (module.id)}
+							<div class="mod-row">
+								<UiInput placeholder="apps/pwa или packages/protocol" bind:value={module.path} />
+								<UiButton variant="ghost" disabled={draft.modules.length <= 1} onclick={() => removeModule(module.id)}>
+									<UiIcon name="delete" size={18} />
+								</UiButton>
 							</div>
-							<div class="radio"><span class="bullet"></span></div>
-						</button>
-						<button
-							type="button"
-							class={draft.format === 'mono' ? 'format-card active' : 'format-card'}
-							onclick={() => pickFormat('mono')}
-						>
-							<div class="f-icon"><UiIcon name="account_tree" size={28} /></div>
-							<div class="f-text">
-								<strong>Монорепозиторий</strong>
-								<span>Несколько приложений и пакетов (apps/*, packages/*) в одном месте</span>
-							</div>
-							<div class="radio"><span class="bullet"></span></div>
-						</button>
+						{/each}
+						<UiButton variant="ghost" onclick={addModule}>
+							<UiIcon name="add" size={16} /> Добавить модуль
+						</UiButton>
 					</div>
 				</div>
-			{:else if step === 1}
-				<div class="block">
-					<p class="desc">Название проекта и привязка репозитория.</p>
+			</UiCard>
+		{/if}
+
+		<UiCard title="Привязка репозитория" subtitle="GitHub-репозиторий, в который агент пушит изменения">
+			<div class="block">
+				<label class="check-row">
+					<input type="checkbox" bind:checked={draft.github} />
+					<span>Работа через GitHub — агент клонирует репозиторий и пушит изменения</span>
+				</label>
+
+				{#if draft.github}
 					<label class="field">
-						<span class="label">Название проекта</span>
-						<UiInput placeholder="Например: syntx-toolkit" bind:value={draft.name} />
+						<span class="label">URL репозитория</span>
+						<UiInput placeholder="https://github.com/owner/repo" bind:value={draft.repoUrl} />
 					</label>
-
-					{#if isMono}
-						<label class="field">
-							<span class="label">Имя корня монорепозитория</span>
-							<UiInput placeholder="syntx-toolkit" bind:value={draft.rootName} />
-						</label>
-						<div class="list-block">
-							<span class="label">Структура подмодулей</span>
-							{#each draft.modules as module (module.id)}
-								<div class="mod-row">
-									<UiInput placeholder="apps/pwa или packages/protocol" bind:value={module.path} />
-									<UiButton variant="ghost" disabled={draft.modules.length <= 1} onclick={() => removeModule(module.id)}>
-										<UiIcon name="delete" size={18} />
-									</UiButton>
-								</div>
-							{/each}
-							<UiButton variant="ghost" onclick={addModule}>
-								<UiIcon name="add" size={16} /> Добавить модуль
-							</UiButton>
-						</div>
-					{/if}
-
-					<label class="check-row">
-						<input type="checkbox" bind:checked={draft.github} />
-						<span>Работа через GitHub — агент клонирует репозиторий и пушит изменения</span>
-					</label>
-
-					{#if draft.github}
-						<label class="field">
-							<span class="label">URL репозитория</span>
-							<UiInput placeholder="https://github.com/owner/repo" bind:value={draft.repoUrl} />
-						</label>
+					<div class="two-col">
 						<label class="field">
 							<span class="label">Ветка</span>
 							<UiInput placeholder="main" bind:value={draft.branch} />
@@ -286,139 +271,137 @@
 							<span class="label">Путь к токену в песочнице</span>
 							<UiInput placeholder="/tmp/.gh_token" bind:value={draft.tokenPath} />
 						</label>
-						<label class="field">
-							<span class="label">GitHub PAT</span>
-							<UiInput type="password" placeholder="github_pat_…" bind:value={draft.pat} />
-							<span class="hint-text">Хранится только в этом браузере и не уходит на серверы</span>
-						</label>
-					{/if}
-				</div>
-			{:else if step === 2}
-				<div class="block">
-					<p class="desc">Выберите тип проекта.</p>
-					{#each isMono ? draft.modules : [activeModule] as module (module.id)}
-						{#if isMono}
-							<div class="list-head">
-								<code class="path">{module.path || 'module'}</code>
-							</div>
-						{/if}
-						<div class="option-list">
-							{#each ARCHETYPES as archetype (archetype.id)}
-								<button
-									type="button"
-									class={module.archetypeId === archetype.id ? 'option-row active' : 'option-row'}
-									onclick={() => pickArchetype(module, archetype.id)}
-								>
-									<span class="radio"><span class="bullet"></span></span>
-									<span class="option-title">{archetype.title}</span>
-									<UiIcon name={archetypeIcon(archetype.id)} size={18} />
-								</button>
-							{/each}
-						</div>
+					</div>
+					<label class="field">
+						<span class="label">GitHub PAT</span>
+						<UiInput type="password" placeholder="github_pat_…" bind:value={draft.pat} />
+						<span class="hint-text">Хранится только в этом браузере и не уходит на серверы</span>
+					</label>
+				{/if}
+			</div>
+		</UiCard>
+	{:else if step === 2}
+		{#each modulesList as module (module.id)}
+			<UiCard
+				title={isMono ? module.path || 'Модуль' : 'Тип проекта'}
+				subtitle="Выберите один тип проекта из списка"
+			>
+				<div class="option-list">
+					{#each ARCHETYPES as archetype (archetype.id)}
+						<button
+							type="button"
+							class={module.archetypeId === archetype.id ? 'option-row active' : 'option-row'}
+							onclick={() => pickArchetype(module, archetype.id)}
+						>
+							<span class="radio"><span class="bullet"></span></span>
+							<span class="option-title">{archetype.title}</span>
+							<UiIcon name={archetypeIcon(archetype.id)} size={18} />
+						</button>
 					{/each}
 				</div>
-			{:else if step === 3}
+			</UiCard>
+		{/each}
+	{:else if step === 3}
+		{#each modulesList as module (module.id)}
+			<UiCard
+				title={isMono ? module.path || 'Модуль' : 'Технологии'}
+				subtitle="Отметьте технологии, которые использует проект"
+			>
 				<div class="block">
-					<p class="desc">Отметьте технологии, которые использует проект.</p>
-					{#each isMono ? draft.modules : [activeModule] as module (module.id)}
-						{#if isMono}
-							<div class="list-head">
-								<code class="path">{module.path || 'module'}</code>
-							</div>
-						{/if}
-						<div class="option-list">
-							{#each techOptions(module) as tech (tech)}
-								<label class="option-row check">
-									<input
-										type="checkbox"
-										checked={module.stack.includes(tech)}
-										onchange={() => toggleTech(module, tech)}
-									/>
-									<span class="option-title">{tech}</span>
-								</label>
-							{/each}
-						</div>
-						<div class="add-tech">
-							<UiInput placeholder="Своя технология…" bind:value={module.customTech} />
-							<UiButton onclick={() => addCustomTech(module)}>Добавить</UiButton>
-						</div>
-					{/each}
+					<div class="option-list">
+						{#each techOptions(module) as tech (tech)}
+							<label class="option-row check">
+								<input
+									type="checkbox"
+									checked={module.stack.includes(tech)}
+									onchange={() => toggleTech(module, tech)}
+								/>
+								<span class="option-title">{tech}</span>
+							</label>
+						{/each}
+					</div>
+					<div class="add-tech">
+						<UiInput placeholder="Своя технология…" bind:value={module.customTech} />
+						<UiButton onclick={() => addCustomTech(module)}>Добавить</UiButton>
+					</div>
 				</div>
-			{:else if step === 4}
-				<div class="block">
-					<p class="desc">Архитектура проекта и пакеты правил.</p>
-					<label class="check-row">
-						<input type="checkbox" bind:checked={draft.atomicArch} />
-						<span>Использовать HeadMad/atomic-architecture</span>
-					</label>
-					{#if draft.atomicArch}
-						<div class="list-block">
-							<span class="label">Слои архитектуры — импорты только вниз</span>
-							<div class="info-list">
-								{#each ATOMIC_LAYERS as layer (layer.id)}
-									<div class="info-row">
-										<code class="path">{layer.title}</code>
-										<span class="info-desc">{layer.desc}</span>
-									</div>
-								{/each}
-							</div>
-						</div>
-						<div class="list-block">
-							<span class="label">Пакеты правил</span>
-							<div class="option-list">
-								{#each ruleOptions as pack (pack.id)}
-									<label class="option-row check">
-										<input
-											type="checkbox"
-											checked={draft.rules.includes(pack.id)}
-											onchange={() => toggleRule(pack.id)}
-										/>
-										<span class="option-title">{pack.title.split(' — ')[0]}</span>
-									</label>
-								{/each}
-							</div>
-						</div>
-					{/if}
-				</div>
-			{:else}
-				<div class="block">
-					<p class="desc">Вторая память и файлы агента.</p>
-					<label class="check-row">
-						<input type="checkbox" bind:checked={draft.memory} />
-						<span>Вторая память (.ai/) — STATE.md + MAP.md + ai-sync.js</span>
-					</label>
-					{#if draft.memory}
-						<div class="list-block">
-							<span class="label">Файлы агента</span>
-							<div class="info-list">
-								{#each AGENT_FILES as file (file.title)}
-									<div class="info-row">
-										<code class="path">{file.title}</code>
-										<span class="info-desc">{file.desc}</span>
-									</div>
-								{/each}
-							</div>
-						</div>
-					{/if}
-				</div>
-			{/if}
-		</div>
+			</UiCard>
+		{/each}
+	{:else if step === 4}
+		<UiCard title="Архитектура" subtitle="Пакеты правил и структура слоёв проекта">
+			<label class="check-row">
+				<input type="checkbox" bind:checked={draft.atomicArch} />
+				<span>Использовать HeadMad/atomic-architecture</span>
+			</label>
+		</UiCard>
 
+		{#if draft.atomicArch}
+			<UiCard
+				title="Слои архитектуры"
+				subtitle="Импорты только вниз: routes → widgets → features → ui → state → js"
+			>
+				<div class="info-list">
+					{#each ATOMIC_LAYERS as layer (layer.id)}
+						<div class="info-row">
+							<code class="path">{layer.title}</code>
+							<span class="info-desc">{layer.desc}</span>
+						</div>
+					{/each}
+				</div>
+			</UiCard>
+
+			<UiCard title="Пакеты правил" subtitle="core подключается всегда, остальные — по необходимости">
+				<div class="option-list">
+					{#each ruleOptions as pack (pack.id)}
+						<label class="option-row check">
+							<input
+								type="checkbox"
+								checked={draft.rules.includes(pack.id)}
+								onchange={() => toggleRule(pack.id)}
+							/>
+							<span class="option-title">{pack.title.split(' — ')[0]}</span>
+						</label>
+					{/each}
+				</div>
+			</UiCard>
+		{/if}
+	{:else}
+		<UiCard title="Вторая память" subtitle="Состояние и карта проекта, чтобы агент не терял контекст">
+			<label class="check-row">
+				<input type="checkbox" bind:checked={draft.memory} />
+				<span>Вторая память (.ai/) — STATE.md + MAP.md + ai-sync.js</span>
+			</label>
+		</UiCard>
+
+		{#if draft.memory}
+			<UiCard title="Файлы агента" subtitle="Что появится в репозитории">
+				<div class="info-list">
+					{#each AGENT_FILES as file (file.title)}
+						<div class="info-row">
+							<code class="path">{file.title}</code>
+							<span class="info-desc">{file.desc}</span>
+						</div>
+					{/each}
+				</div>
+			</UiCard>
+		{/if}
+	{/if}
+</div>
+
+<div class="wizard-bar">
+	<div class="bar-inner">
 		{#if error}
-			<div class="error-box">
+			<div class="error-box" role="alert">
 				<UiIcon name="error" size={18} />
 				<span>{error}</span>
 			</div>
 		{/if}
-
 		<div class="nav-row">
-			{#if step > 0}
-				<div class="nav-back">
-					<UiButton onclick={prev}>
-						<UiIcon name="arrow_back" size={16} /> Назад
-					</UiButton>
-				</div>
-			{/if}
+			<div class="nav-back">
+				<UiButton disabled={step === 0} onclick={prev}>
+					<UiIcon name="arrow_back" size={16} /> Назад
+				</UiButton>
+			</div>
 			<div class="nav-next">
 				{#if step < TOTAL - 1}
 					<UiButton variant="primary" onclick={next}>
@@ -435,7 +418,7 @@
 				{/if}
 			</div>
 		</div>
-	</UiCard>
+	</div>
 </div>
 
 <style>
@@ -443,91 +426,13 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--sp-4);
-	}
-
-	.stepper-head {
-		display: flex;
-		flex-direction: column;
-		gap: var(--sp-3);
-		margin-bottom: var(--sp-4);
-		border-bottom: 1px solid var(--c-border-subtle);
-		padding-bottom: var(--sp-3);
-	}
-
-	.dots {
-		display: flex;
-		align-items: center;
-		gap: var(--sp-2);
-	}
-
-	.dot {
-		width: 30px;
-		height: 30px;
-		border-radius: 50%;
-		border: 1px solid var(--c-border);
-		background: var(--c-surface-2);
-		color: var(--c-muted);
-		display: grid;
-		place-items: center;
-		font-size: var(--fs-xs);
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.dot.active {
-		background: var(--c-accent);
-		border-color: var(--c-accent);
-		color: var(--c-accent-text);
-	}
-
-	.dot.done {
-		background: var(--c-surface-3);
-		border-color: var(--c-accent);
-		color: var(--c-accent);
-	}
-
-	.line {
-		flex: 1;
-		height: 2px;
-		background: var(--c-border);
-		max-width: 40px;
-	}
-
-	.line.done {
-		background: var(--c-accent);
-	}
-
-	.step-title-block {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-
-	.step-badge {
-		font-size: var(--fs-xs);
-		color: var(--c-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		font-weight: 600;
-	}
-
-	h2 {
-		margin: 0;
-		font-size: var(--fs-xl);
-		color: var(--c-text);
-	}
-
-	.desc {
-		margin: 0;
-		color: var(--c-muted);
-		font-size: var(--fs-sm);
+		padding-bottom: 104px;
 	}
 
 	.block {
 		display: flex;
 		flex-direction: column;
 		gap: var(--sp-4);
-		padding-bottom: var(--sp-2);
 	}
 
 	.format-grid {
@@ -596,8 +501,7 @@
 		flex: none;
 	}
 
-	.active .radio,
-	.format-card.active .radio {
+	.active .radio {
 		border-color: var(--c-accent);
 	}
 
@@ -609,8 +513,7 @@
 		display: none;
 	}
 
-	.active .bullet,
-	.format-card.active .bullet {
+	.active .bullet {
 		display: block;
 	}
 
@@ -620,15 +523,15 @@
 		gap: var(--sp-2);
 	}
 
+	.two-col {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: var(--sp-3);
+	}
+
 	.list-block {
 		display: flex;
 		flex-direction: column;
-		gap: var(--sp-2);
-	}
-
-	.list-head {
-		display: flex;
-		align-items: center;
 		gap: var(--sp-2);
 	}
 
@@ -775,31 +678,45 @@
 		border: 1px solid var(--c-warn-border);
 		color: var(--c-warn-text);
 		border-radius: var(--r-sm);
-		padding: var(--sp-3);
+		padding: var(--sp-2) var(--sp-3);
 		font-size: var(--fs-sm);
-		margin-top: var(--sp-4);
+	}
+
+	.wizard-bar {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 20;
+		background: var(--c-surface);
+		border-top: 1px solid var(--c-border);
+		box-shadow: 0 -4px 12px rgb(0 0 0 / 0.06);
+		padding: var(--sp-3) var(--sp-5) calc(var(--sp-3) + env(safe-area-inset-bottom, 0px));
+	}
+
+	.bar-inner {
+		max-width: 1560px;
+		margin: 0 auto;
+		display: flex;
+		flex-direction: column;
+		gap: var(--sp-2);
 	}
 
 	.nav-row {
 		display: flex;
 		align-items: stretch;
 		gap: var(--sp-2);
-		position: sticky;
-		bottom: 0;
-		margin-top: var(--sp-4);
-		padding: var(--sp-3) 0 0;
-		border-top: 1px solid var(--c-border-subtle);
-		background: var(--c-surface);
-		z-index: 2;
 	}
 
 	.nav-back {
 		flex: 0 0 30%;
 		max-width: 30%;
+		display: flex;
 	}
 
 	.nav-next {
 		flex: 1 1 auto;
+		display: flex;
 	}
 
 	.nav-back :global(button),
@@ -810,7 +727,12 @@
 		padding-bottom: 10px;
 	}
 
-	@media (max-width: 600px) {
+	@media (max-width: 760px) {
+		.wizard-bar {
+			padding-left: var(--sp-3);
+			padding-right: var(--sp-3);
+		}
+
 		.info-row {
 			flex-direction: column;
 			gap: var(--sp-1);

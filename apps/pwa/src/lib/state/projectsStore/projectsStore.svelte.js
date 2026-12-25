@@ -49,7 +49,12 @@ function normalizeProject(raw) {
 			commonSkills: Array.isArray(raw.prompts?.commonSkills) ? raw.prompts.commonSkills : [],
 			modelId: raw.prompts?.modelId ?? 'claude-haiku-5.5',
 			roleId: raw.prompts?.roleId ?? 'coder',
-			modelSkills: Array.isArray(raw.prompts?.modelSkills) ? raw.prompts.modelSkills : ['ponytail']
+			modelSkills: Array.isArray(raw.prompts?.modelSkills) ? raw.prompts.modelSkills : ['ponytail'],
+			custom: Array.isArray(raw.prompts?.custom)
+				? raw.prompts.custom
+						.filter((item) => item && typeof item.id === 'string' && item.id)
+						.map((item) => ({ id: item.id, title: String(item.title ?? '').trim() || 'Свой промпт', text: String(item.text ?? '') }))
+				: []
 		}
 	};
 }

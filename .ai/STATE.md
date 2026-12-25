@@ -1,18 +1,20 @@
 # STATE
 
 ## Сделано
-- Мастер проекта разбит на 6 экранов:
-  0) Формат репозитория; 1) Название и привязка репозитория (имя, модули, GitHub, URL, ветка, токен, PAT);
-  2) Тип проекта — простой список без иконок-опций; 3) Технологии — список чекбоксов (не теги) + своя технология;
-  4) Архитектура — atomic-архитектура разложена на 6 слоёв списком + пакеты правил списком; 5) Вторая память и файлы агента.
-- Внизу каждого экрана — закреплённая строка кнопок в один ряд: «Назад» ~30% ширины, «Далее»/«Создать» — остальное.
-- `WIZARD_STEPS` расширен до 6 заголовков; степпер в `WorkspaceLayout` стал динамическим по их количеству.
+- Шапка мастера: вместо степпер-точек — заголовок текущего листа и таглайн «Шаг X из N»; шапка не переносится (nowrap), иконка темы не уезжает.
+- Мастер разбит на отдельные карточки по смысловым блокам (формат, название, репозиторий, тип, технологии, архитектура, слои, правила, память, файлы агента).
+- Нижняя панель «Назад» (30%) / «Далее|Создать» (остальное) закреплена `position: fixed` у нижнего края экрана; ошибки валидации показываются над кнопками.
+- UiMenu: поповер позиционируется от нажатой кнопки (брался инстанс компонента вместо DOM-элемента; теперь rect берётся из `event.currentTarget`).
+- Страница проекта: Reauth-блок скрыт в режиме редактирования (`showReauth={!editing}`).
+- PromptGenerator переделан: список промптов (встроенные + свои), детали открываются только после выбора, «Назад к списку», добавление/редактирование/удаление своих промптов. В `projectsStore` добавлено поле `prompts.custom`.
 
 ## Изменённые файлы
-- apps/pwa/src/lib/features/ProjectWizard/ProjectWizard.svelte
-- apps/pwa/src/lib/js/protocolAdapter/protocolAdapter.js
 - apps/pwa/src/lib/widgets/WorkspaceLayout/WorkspaceLayout.svelte
-- .ai/MAP.md
+- apps/pwa/src/lib/ui/UiMenu/UiMenu.svelte
+- apps/pwa/src/lib/features/ProjectWizard/ProjectWizard.svelte
+- apps/pwa/src/lib/features/PromptGenerator/PromptGenerator.svelte
+- apps/pwa/src/lib/state/projectsStore/projectsStore.svelte.js
+- apps/pwa/src/routes/project/+page.svelte
 
 ## Следующий шаг
-- Проверить деплой на GitHub Pages.
+- Проверить деплой на GitHub Pages (жёсткая перезагрузка из-за service worker).

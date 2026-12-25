@@ -3,11 +3,13 @@
 	import { base } from '$app/paths';
 	import { projectsStore } from '$lib/state/projectsStore/index.js';
 	import { customConfigsStore } from '$lib/state/customConfigsStore/index.js';
+	import { newId } from '$lib/js/idGen/index.js';
 	import UiCard from '$lib/ui/UiCard/index.js';
 	import UiButton from '$lib/ui/UiButton/index.js';
 	import UiInput from '$lib/ui/UiInput/index.js';
 	import UiTextarea from '$lib/ui/UiTextarea/index.js';
 	import UiSelect from '$lib/ui/UiSelect/index.js';
+	import UiIcon from '$lib/ui/UiIcon/index.js';
 	import ChipSelect from '$lib/ui/ChipSelect/index.js';
 	import CharCounter from '$lib/ui/CharCounter/index.js';
 	import CopyCard from '$lib/ui/CopyCard/index.js';
@@ -24,7 +26,10 @@
 		syntxHint
 	} from '$lib/js/protocolAdapter/index.js';
 
-	let tab = $state('start');
+	let selected = $state(null);
+	let adding = $state(false);
+	let newTitle = $state('');
+	let newText = $state('');
 	let showRoleForm = $state(false);
 	let newRoleTitle = $state('');
 	let newRoleDirective = $state('');
@@ -35,6 +40,37 @@
 
 	const project = $derived(projectsStore.active);
 	const prompts = $derived(project?.prompts ?? {});
+	const customPrompts = $derived(prompts.custom ?? []);
+
+	const items = $derived([
+		{
+			id: 'start',
+			title: 'Стартовый промпт',
+			desc: 'Сценарий, задача, точка входа, навыки и правила',
+			icon: 'rocket_launch'
+		},
+		{
+			id: 'common',
+			title: 'Системный (Общий)',
+			desc: 'Автосборка: стек, слои, .ai/, токен и запреты',
+			icon: 'settings'
+		},
+		{
+			id: 'model',
+			title: 'Системный (Для модели)',
+			desc: 'Модель, роль и активные навыки',
+			icon: 'smart_toy'
+		},
+		...customPrompts.map((item) => ({
+			id: item.id,
+			title: item.title,
+			desc: 'Свой промпт',
+			icon: 'notes'
+		}))
+	]);
+
+	const current = $derived(items.find((item) => item.id === selected) ?? null);
+	const custom = $derived(customPrompts.find((item) => item.id === selected) ?? null);
 
 	const skillOptions = $derived(
 		allSkills(customConfigsStore.skills).map((skill) => ({
@@ -60,14 +96,37 @@
 	const commonInfo = $derived(limitInfo(commonText));
 	const modelInfo = $derived(limitInfo(modelText));
 
-	const tabs = [
-		{ id: 'start', label: 'Стартовый промпт' },
-		{ id: 'common', label: 'Системный (Общий)' },
-		{ id: 'model', label: 'Системный (Для модели)' }
-	];
-
 	function patch(p) {
 		if (project) projectsStore.patchPrompts(project.id, p);
+	}
+
+	function open(id) {
+		adding = false;
+		selected = id;
+	}
+
+	function backToList() {
+		selected = null;
+	}
+
+	function addPrompt() {
+		const title = newTitle.trim() || 'Новый промпт';
+		const item = { id: newId('prp'), title, text: newText };
+		patch({ custom: [...customPrompts, item] });
+		newTitle = '';
+		newText = '';
+		adding = false;
+		selected = item.id;
+	}
+
+	function patchCustom(id, fields) {
+		patch({ custom: customPrompts.map((item) => (item.id === id ? { ...item, ...fields } : item)) });
+	}
+
+	function removeCustom(id) {
+		if (!confirm('Удалить этот промпт?')) return;
+		patch({ custom: customPrompts.filter((item) => item.id !== id) });
+		if (selected === id) selected = null;
 	}
 
 	function addRole() {
@@ -103,21 +162,55 @@
 		<p class="muted">Выбери проект в списке или создай новый в мастере.</p>
 		<UiButton variant="primary" onclick={() => goto(`${base}/`)}>К проектам</UiButton>
 	</UiCard>
-{:else}
-	<nav class="tabs" aria-label="Вкладки промптов">
-		{#each tabs as item (item.id)}
-			<button
-				type="button"
-				class={tab === item.id ? 'tab active' : 'tab'}
-				aria-pressed={tab === item.id}
-				onclick={() => (tab = item.id)}
-			>
-				{item.label}
-			</button>
-		{/each}
-	</nav>
+{:else if !current}
+	<UiCard title="Промпты проекта" subtitle="Выберите промпт из списка, чтобы открыть его">
+		<div class="plist">
+			{#each items as item (item.id)}
+				<button type="button" class="prow" onclick={() => open(item.id)}>
+					<span class="prow-icon"><UiIcon name={item.icon} size={20} /></span>
+					<span class="prow-text">
+						<strong>{item.title}</strong>
+						<span>{item.desc}</span>
+					</span>
+					<UiIcon name="chevron_right" size={20} />
+				</button>
+			{/each}
+		</div>
+	</UiCard>
 
-	{#if tab === 'start'}
+	<UiCard title="Новый промпт" subtitle="Свой промпт для этого проекта">
+		{#if adding}
+			<div class="form">
+				<label class="field">
+					<span class="label">Название</span>
+					<UiInput placeholder="Например: Промпт для рефакторинга" bind:value={newTitle} />
+				</label>
+				<label class="field">
+					<span class="label">Текст промпта</span>
+					<UiTextarea rows={8} placeholder="Введите текст промпта…" bind:value={newText} />
+				</label>
+				<div class="row">
+					<UiButton variant="primary" onclick={addPrompt}>
+						<UiIcon name="add" size={16} /> Добавить промпт
+					</UiButton>
+					<UiButton onclick={() => (adding = false)}>Отмена</UiButton>
+				</div>
+			</div>
+		{:else}
+			<UiButton onclick={() => (adding = true)}>
+				<UiIcon name="add" size={16} /> Добавить промпт
+			</UiButton>
+		{/if}
+	</UiCard>
+{:else}
+	<div class="detail-head">
+		<UiButton onclick={backToList}>
+			<UiIcon name="arrow_back" size={16} /> К списку промптов
+		</UiButton>
+		<span class="detail-title">{current.title}</span>
+	</div>
+
+	{#if selected === 'start'}
 		<div class="grid">
 			<UiCard title="Стартовый промпт" subtitle="Сценарий, задача, точка входа, навыки и правила">
 				<div class="form">
@@ -170,7 +263,7 @@
 				copyLabel="Скопировать промпт"
 			/>
 		</div>
-	{:else if tab === 'common'}
+	{:else if selected === 'common'}
 		<div class="grid">
 			<UiCard title="Системный (Общий)" subtitle="Автосборка: стек, слои, .ai/, токен и запреты">
 				<ul class="facts">
@@ -185,11 +278,15 @@
 				</UiButton>
 			</UiCard>
 
-			<CopyCard title="Готовый системный (общий) промпт" text={commonText} copyLabel="Скопировать промпт">
+			<CopyCard
+				title="Готовый системный (общий) промпт"
+				text={commonText}
+				copyLabel="Скопировать промпт"
+			>
 				<CharCounter count={commonInfo.count} limit={commonInfo.limit} warnAt={commonInfo.warnAt} hint={commonInfo.hint} />
 			</CopyCard>
 		</div>
-	{:else}
+	{:else if selected === 'model'}
 		<div class="grid">
 			<UiCard title="Системный (Для модели)" subtitle="Модель, роль и активные навыки">
 				<div class="form">
@@ -237,34 +334,116 @@
 				</div>
 			</UiCard>
 
-			<CopyCard title="Готовый системный промпт для модели" text={modelText} copyLabel="Скопировать промпт">
+			<CopyCard
+				title="Готовый системный промпт для модели"
+				text={modelText}
+				copyLabel="Скопировать промпт"
+			>
 				<CharCounter count={modelInfo.count} limit={modelInfo.limit} warnAt={modelInfo.warnAt} hint={modelInfo.hint} />
 			</CopyCard>
+		</div>
+	{:else if custom}
+		<div class="grid">
+			<UiCard title="Свой промпт" subtitle="Название и текст сохраняются в проекте">
+				<div class="form">
+					<label class="field">
+						<span class="label">Название</span>
+						<UiInput
+							value={custom.title}
+							oninput={(event) => patchCustom(custom.id, { title: event.currentTarget.value })}
+						/>
+					</label>
+					<label class="field">
+						<span class="label">Текст промпта</span>
+						<UiTextarea
+							rows={12}
+							value={custom.text}
+							oninput={(event) => patchCustom(custom.id, { text: event.currentTarget.value })}
+						/>
+					</label>
+					<div class="row">
+						<UiButton variant="danger" onclick={() => removeCustom(custom.id)}>
+							<UiIcon name="delete" size={16} /> Удалить промпт
+						</UiButton>
+					</div>
+				</div>
+			</UiCard>
+
+			<CopyCard title="Готовый промпт" text={custom.text} copyLabel="Скопировать промпт" />
 		</div>
 	{/if}
 {/if}
 
 <style>
-	.tabs {
+	.plist {
 		display: flex;
-		gap: var(--sp-2);
-		flex-wrap: wrap;
-		margin-bottom: var(--sp-4);
-	}
-
-	.tab {
+		flex-direction: column;
 		border: 1px solid var(--c-border);
+		border-radius: var(--r-md);
 		background: var(--c-surface);
-		border-radius: 999px;
-		padding: var(--sp-2) var(--sp-4);
-		cursor: pointer;
-		font-size: var(--fs-sm);
+		overflow: hidden;
 	}
 
-	.tab.active {
-		background: var(--c-accent);
-		border-color: var(--c-accent);
-		color: var(--c-accent-text);
+	.prow {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-3);
+		width: 100%;
+		padding: var(--sp-3) var(--sp-4);
+		border: none;
+		border-bottom: 1px solid var(--c-border-subtle);
+		background: transparent;
+		text-align: left;
+		cursor: pointer;
+		color: var(--c-text);
+	}
+
+	.prow:last-child {
+		border-bottom: none;
+	}
+
+	.prow:hover {
+		background: var(--c-surface-2);
+	}
+
+	.prow-icon {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border-radius: var(--r-sm);
+		background: var(--c-surface-2);
+		color: var(--c-accent);
+		flex: none;
+	}
+
+	.prow-text {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.prow-text strong {
+		font-size: var(--fs-sm);
+		font-weight: 600;
+	}
+
+	.prow-text span {
+		font-size: var(--fs-xs);
+		color: var(--c-muted);
+	}
+
+	.detail-head {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-3);
+		flex-wrap: wrap;
+	}
+
+	.detail-title {
+		font-size: var(--fs-lg);
 		font-weight: 600;
 	}
 
