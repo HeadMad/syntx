@@ -8,6 +8,7 @@
 	import UiSelect from '$lib/ui/UiSelect/index.js';
 	import UiIcon from '$lib/ui/UiIcon/index.js';
 	import Chip from '$lib/ui/Chip/index.js';
+	import UiHint from '$lib/ui/UiHint/index.js';
 	import ChipSelect from '$lib/ui/ChipSelect/index.js';
 	import {
 		ARCHETYPES,
@@ -336,7 +337,7 @@
 										/>
 										<span class="toggle-text">
 											<strong>{field.label}</strong>
-											{#if field.hint}<span class="hint">{field.hint}</span>{/if}
+											{#if field.hint}<UiHint text={field.hint} />{/if}
 										</span>
 									</label>
 								{:else if field.type === 'multiselect'}
@@ -356,7 +357,7 @@
 											value={draft[field.key] ?? ''}
 											oninput={(event) => (draft[field.key] = event.currentTarget.value)}
 										/>
-										{#if field.hint}<span class="hint">{field.hint}</span>{/if}
+										{#if field.hint}<UiHint text={field.hint} />{/if}
 									</label>
 								{/if}
 							{/each}

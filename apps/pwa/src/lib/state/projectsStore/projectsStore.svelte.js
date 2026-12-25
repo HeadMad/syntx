@@ -58,7 +58,7 @@ function normalizeProject(raw) {
 class ProjectsStore {
 	projects = $state([]);
 	activeId = $state(null);
-	mode = $state('simple');
+	mode = $state('pro');
 	ready = $state(false);
 	notice = $state('');
 	openRequested = $state(false);
@@ -73,7 +73,7 @@ class ProjectsStore {
 		const saved = readJson(STORE_KEY, []);
 		if (Array.isArray(saved)) this.projects = saved.map(normalizeProject).filter(Boolean);
 		const ui = readJson(UI_KEY, null);
-		if (ui?.mode === 'pro' || ui?.mode === 'simple') this.mode = ui.mode;
+		this.mode = 'pro';
 		if (ui?.activeId && this.projects.some((item) => item.id === ui.activeId)) this.activeId = ui.activeId;
 		this.#importHash();
 		this.ready = true;
@@ -81,7 +81,7 @@ class ProjectsStore {
 
 	/** Переключает режим Простой / Профи. */
 	setMode(mode) {
-		this.mode = mode === 'pro' ? 'pro' : 'simple';
+		this.mode = 'pro';
 		writeJson(UI_KEY, { mode: this.mode, activeId: this.activeId });
 	}
 

@@ -1,5 +1,6 @@
 <script>
 	import Chip from '$lib/ui/Chip/index.js';
+	import UiHint from '$lib/ui/UiHint/index.js';
 	let { label = '', hint = '', options = [], value = $bindable([]), onchange = null } = $props();
 
 	function toggle(id) {
@@ -9,8 +10,12 @@
 </script>
 
 <div class="field">
-	{#if label}<span class="label">{label}</span>{/if}
-	{#if hint}<span class="hint">{hint}</span>{/if}
+	{#if label || hint}
+		<span class="label-row">
+			{#if label}<span class="label">{label}</span>{/if}
+			{#if hint}<UiHint text={hint} />{/if}
+		</span>
+	{/if}
 	<div class="chips">
 		{#each options as option (option.id)}
 			<Chip
@@ -35,9 +40,10 @@
 		font-weight: 600;
 	}
 
-	.hint {
-		font-size: var(--fs-xs);
-		color: var(--c-muted);
+	.label-row {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
 	}
 
 	.chips {

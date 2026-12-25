@@ -1,0 +1,12 @@
+{
+	"name": "UiHint",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Иконка подсказки: по нажатию открывает поповер с текстом, скрывается по клику снаружи, потере фокуса и Escape",
+	"imports": ["$lib/ui/UiIcon/index.js"],
+	"props": [
+		{ "name": "text", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "size", "type": "number", "required": false, "defaultValue": 16 },
+		{ "name": "label", "type": "string", "required": false, "defaultValue": "'Подсказка'" }
+	]
+}

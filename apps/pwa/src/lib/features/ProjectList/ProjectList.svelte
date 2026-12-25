@@ -5,7 +5,7 @@
 	import UiCard from '$lib/ui/UiCard/index.js';
 	import UiButton from '$lib/ui/UiButton/index.js';
 	import UiIcon from '$lib/ui/UiIcon/index.js';
-	import UiPopover from '$lib/ui/UiPopover/index.js';
+	import { onMount } from 'svelte';
 	import { copyText } from '$lib/js/clipboard/index.js';
 	import { projectSummary, archetypeById, archetypeIcon } from '$lib/js/protocolAdapter/index.js';
 
@@ -44,9 +44,38 @@
 		event.stopPropagation();
 		menuOpenId = menuOpenId === id ? null : id;
 	}
+
+	let menuRoot = $state(null);
+
+	function closeMenu() {
+		menuOpenId = null;
+	}
+
+	function onDocPointer(event) {
+		if (menuOpenId && menuRoot && !menuRoot.contains(event.target)) closeMenu();
+	}
+
+	function onKey(event) {
+		if (event.key === 'Escape') closeMenu();
+	}
+
+	function onFocusOut(event) {
+		if (menuOpenId && menuRoot && !menuRoot.contains(event.relatedTarget)) closeMenu();
+	}
+
+	onMount(() => {
+		document.addEventListener('pointerdown', onDocPointer, true);
+		document.addEventListener('keydown', onKey);
+		window.addEventListener('blur', closeMenu);
+		return () => {
+			document.removeEventListener('pointerdown', onDocPointer, true);
+			document.removeEventListener('keydown', onKey);
+			window.removeEventListener('blur', closeMenu);
+		};
+	});
 </script>
 
-<div class="projects-container">
+<div class="projects-container" bind:this={menuRoot} onfocusout={onFocusOut}>
 	{#each projects as project (project.id)}
 		{@const archetype = archetypeById(project.modules?.[0]?.archetypeId)}
 		<div class="project-card" role="button" tabindex="0" onclick={() => open(project.id)} onkeydown={(e) => e.key === 'Enter' && open(project.id)}>

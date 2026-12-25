@@ -1,7 +1,6 @@
 <script>
 	import { base } from '$app/paths';
 	import { projectsStore } from '$lib/state/projectsStore/index.js';
-	import ModeToggle from '$lib/ui/ModeToggle/index.js';
 	import UiButton from '$lib/ui/UiButton/index.js';
 	import UiIcon from '$lib/ui/UiIcon/index.js';
 	import ReauthBox from '$lib/features/ReauthBox/index.js';
@@ -34,7 +33,6 @@
 		</div>
 	</div>
 	<div class="controls">
-		<ModeToggle value={projectsStore.mode} onchange={(mode) => projectsStore.setMode(mode)} />
 		{#if active}
 			<a class="link-back" href={`${base}/`}>
 				<UiIcon name="arrow_back" size={16} /> К проектам

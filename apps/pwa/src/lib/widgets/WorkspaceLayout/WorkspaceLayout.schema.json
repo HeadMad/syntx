@@ -3,7 +3,7 @@
 	"type": "widget",
 	"svelteVersion": 5,
 	"description": "Каркас экрана: шапка с переключателем Простой/Профи, навигацией, шарингом и блоком Re-auth",
-	"imports": ["projectsStore", "ModeToggle", "UiButton", "ReauthBox", "clipboard"],
+	"imports": ["projectsStore", "UiButton", "ReauthBox", "clipboard"],
 	"props": [
 		{ "name": "title", "type": "string", "required": false, "defaultValue": "'Syntx AI Toolkit'" },
 		{ "name": "subtitle", "type": "string", "required": false, "defaultValue": "''" },

@@ -1,17 +1,17 @@
 # STATE
 
 ## Сделано
-- Поэтапный мастер создания проекта: шаг 0 формат (простой/моно), шаг 1 тип проекта + редактор стека с кэшем по архетипу, шаг 2 название/настройки.
-- Переключатель режима Simple/Pro с подсказкой в шапке (ModeToggle).
-- Лаконичный степпер (круглые цифры + заголовок активного шага ниже).
-- Material Symbols Outlined: подключён шрифт в app.html, добавлен UiIcon; эмодзи убраны из UI.
-- Действия проекта (поделиться/дублировать/удалить) спрятаны в поповер по иконке more_vert (UiPopover, ProjectList).
-- Технологичный редизайн (app.css, WorkspaceLayout, +page.svelte).
+- Убран переключатель Simple/Pro: режим навсегда `pro` (projectsStore.mode = 'pro', ModeToggle удалён).
+- Подсказки к блокам/полям спрятаны под иконку `help` (UiHint → поповер по клику).
+- Re-auth сниппет и подсказка переписаны: только репозиторий + PAT + файл вне репо (~/.syntx/auth.env), без git clone.
+- Поповеры/меню закрываются при клике снаружи, потере фокуса, Escape и blur окна (UiHint, UiPopover, ProjectList).
 
-## Измененные файлы
-- apps/pwa/src/app.css, app.html, routes/+page.svelte
-- apps/pwa/src/lib/ui/{UiIcon,UiPopover}/(new), ModeToggle, features/ProjectList, ProjectWizard, widgets/WorkspaceLayout, js/protocolAdapter
+## Изменённые файлы
+- apps/pwa/src/lib/ui/{UiHint(new),UiPopover,CopyCard,ChipSelect}
+- apps/pwa/src/lib/features/{ProjectList,ProjectWizard,ReauthBox}
+- apps/pwa/src/lib/state/projectsStore/projectsStore.svelte.js
+- apps/pwa/src/lib/widgets/WorkspaceLayout, packages/protocol/compiler/buildPrompts.js
 - .ai/MAP.md
 
 ## Следующий шаг
-- Проверить деплой на GitHub Pages после push.
+- Проверить деплой на GitHub Pages.

@@ -176,17 +176,23 @@ export function buildSystemModel({ project, model, role, skills, rules, archetyp
 
 /** Сниппет восстановления доступа к репо в новой песочнице (Re-auth). */
 export function buildReauthSnippet({ repoUrl, branch, pat, tokenPath, statePath }) {
-	const tokenFile = tokenPath || '/tmp/.gh_token';
+	const store = tokenPath || '~/.syntx/auth.env';
 	const token = pat || '<PAT>';
 	const url = repoUrl || '<URL репозитория>';
-	const name = String(url).split('/').pop()?.replace(/\.git$/, '') || 'repo';
+	const ref = branch || 'main';
 	const lines = [
-		`echo "${token}" > ${tokenFile} && chmod 600 ${tokenFile}`,
-		`git clone ${url} ${name}`,
-		`cd ${name}`,
-		`git checkout ${branch || 'main'}`
+		`# 1) Репозиторий: ${url} (ветка ${ref})`,
+		`# 2) PAT: ${token}`,
+		`# 3) Куда сохранить (вне репозитория, не коммитить и не пушить):`,
+		`mkdir -p "$(dirname ${store})" && cat > ${store} <<'AUTH'`,
+		`GITHUB_REPO=${url}`,
+		`GITHUB_BRANCH=${ref}`,
+		`GITHUB_TOKEN=${token}`,
+		`AUTH`,
+		`chmod 600 ${store}`,
+		`# Проверь, что ${store} и .env в .gitignore. Дальше бери данные из ${store}.`
 	];
-	if (statePath) lines.push(`# Дальше: прочитай ${statePath} и продолжи с «Следующий шаг»`);
+	if (statePath) lines.push(`# Продолжение: прочитай ${statePath} и иди с «Следующий шаг».`);
 	return lines.join('\n');
 }
 

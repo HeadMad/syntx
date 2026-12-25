@@ -1,6 +1,7 @@
 <script>
 	import UiCard from '$lib/ui/UiCard/index.js';
 	import UiButton from '$lib/ui/UiButton/index.js';
+	import UiHint from '$lib/ui/UiHint/index.js';
 	import { copyText } from '$lib/js/clipboard/index.js';
 
 	let { title = 'Готовый промпт', hint = '', text = '', copyLabel = 'Скопировать', children } = $props();
@@ -18,7 +19,7 @@
 
 <UiCard {title}>
 	{#if hint}
-		<p class="hint">{hint}</p>
+		<div class="hint-row"><UiHint text={hint} /></div>
 	{/if}
 	{#if children}
 		<div class="extra">{@render children()}</div>
@@ -31,14 +32,10 @@
 </UiCard>
 
 <style>
-	.hint {
-		margin: 0 0 var(--sp-3);
-		background: var(--c-warn-bg);
-		border: 1px solid var(--c-warn-border);
-		color: var(--c-warn-text);
-		border-radius: var(--r-sm);
-		padding: var(--sp-2) var(--sp-3);
-		font-size: var(--fs-xs);
+	.hint-row {
+		display: flex;
+		justify-content: flex-end;
+		margin: 0 0 var(--sp-2);
 	}
 
 	.extra {

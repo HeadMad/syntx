@@ -16,9 +16,9 @@
 - `Chip/` (`Chip.svelte`) — Чипс-переключатель с активным состоянием и aria-pressed
 - `ChipSelect/` (`ChipSelect.svelte`) — Мультиселект чипсами: label, hint, опции {id,label,title} и bindable массив id
 - `CopyCard/` (`CopyCard.svelte`) — Карточка с текстом промпта, плашкой-подсказкой и кнопкой копирования
-- `ModeToggle/` (`ModeToggle.svelte`) — Переключатель режима интерфейса Простой / Профи
 - `UiButton/` (`UiButton.svelte`) — Кнопка с вариантами primary, ghost, danger
 - `UiCard/` (`UiCard.svelte`) — Карточка-секция с заголовком, подзаголовком и тоном default/accent/warn
+- `UiHint/` (`UiHint.svelte`) — Иконка подсказки: по нажатию открывает поповер с текстом, скрывается по клику
 - `UiIcon/` (`UiIcon.svelte`) — Обёртка Material Symbols Outlined для технологичных иконок без эмодзи
 - `UiInput/` (`UiInput.svelte`) — Однострочное поле ввода с bindable value и обработчиками input/change
 - `UiPopover/` (`UiPopover.svelte`) — Контейнер поповера с автозакрытием при клике снаружи
