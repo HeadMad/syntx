@@ -1,16 +1,17 @@
 # STATE
 
 ## Сделано
-- Убран переключатель Simple/Pro: режим навсегда `pro` (projectsStore.mode = 'pro', ModeToggle удалён).
-- Подсказки к блокам/полям спрятаны под иконку `help` (UiHint → поповер по клику).
-- Re-auth сниппет и подсказка переписаны: только репозиторий + PAT + файл вне репо (~/.syntx/auth.env), без git clone.
-- Поповеры/меню закрываются при клике снаружи, потере фокуса, Escape и blur окна (UiHint, UiPopover, ProjectList).
+- Бренд компактный: «СИНТЕКС» + таглайн «ai toolkit», логотип ведёт на главную (убран link «К проектам»).
+- Шапка очищена: убраны ссылка «К проектам», бейдж проекта и кнопка «Поделиться»; имя активного проекта — под заголовком бренда на странице проекта.
+- На странице проекта действия спрятаны в меню (три точки): Поделиться ссылкой, Редактировать, Удалить.
+- Мастер умеет редактировать существующий проект (ProjectWizard project/onSaved/onCancel, projectsStore.update) и кликать по пройденным шагам.
+- Главная: кнопка «Добавить проект» в шапке (слот actions), плашка из тела страницы убрана.
+- Исправлен баг списка: клик по строке/«Открыть» вызывает projectsStore.select(id) перед переходом.
 
 ## Изменённые файлы
-- apps/pwa/src/lib/ui/{UiHint(new),UiPopover,CopyCard,ChipSelect}
-- apps/pwa/src/lib/features/{ProjectList,ProjectWizard,ReauthBox}
+- apps/pwa/src/lib/widgets/WorkspaceLayout/*, routes/+page.svelte, routes/project/+page.svelte
+- apps/pwa/src/lib/features/{ProjectWizard,ProjectList}
 - apps/pwa/src/lib/state/projectsStore/projectsStore.svelte.js
-- apps/pwa/src/lib/widgets/WorkspaceLayout, packages/protocol/compiler/buildPrompts.js
 - .ai/MAP.md
 
 ## Следующий шаг

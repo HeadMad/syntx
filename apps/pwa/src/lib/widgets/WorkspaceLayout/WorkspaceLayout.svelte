@@ -1,4 +1,6 @@
 <script>
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { projectsStore } from '$lib/state/projectsStore/index.js';
 	import UiButton from '$lib/ui/UiButton/index.js';
@@ -6,44 +8,124 @@
 	import ReauthBox from '$lib/features/ReauthBox/index.js';
 	import { copyText } from '$lib/js/clipboard/index.js';
 
-	let { title = 'Syntx AI Toolkit', subtitle = 'Мастер проектов и генератор промптов', showReauth = false, children } = $props();
+	let {
+		projectPage = false,
+		onedit = null,
+		showReauth = false,
+		actions = null,
+		children
+	} = $props();
 
+	let menuOpen = $state(false);
 	let shareOpen = $state(false);
 	let includePat = $state(false);
+	let menuRoot = $state(null);
 
 	const active = $derived(projectsStore.active);
+
+	function closeMenu() {
+		menuOpen = false;
+	}
+
+	function toggleMenu(event) {
+		event.stopPropagation();
+		menuOpen = !menuOpen;
+	}
+
+	function onDocPointer(event) {
+		if (menuOpen && menuRoot && !menuRoot.contains(event.target)) closeMenu();
+	}
+
+	function onKey(event) {
+		if (event.key === 'Escape') {
+			closeMenu();
+			shareOpen = false;
+		}
+	}
+
+	function onFocusOut(event) {
+		if (menuOpen && menuRoot && !menuRoot.contains(event.relatedTarget)) closeMenu();
+	}
+
+	onMount(() => {
+		document.addEventListener('pointerdown', onDocPointer, true);
+		document.addEventListener('keydown', onKey);
+		window.addEventListener('blur', closeMenu);
+		return () => {
+			document.removeEventListener('pointerdown', onDocPointer, true);
+			document.removeEventListener('keydown', onKey);
+			window.removeEventListener('blur', closeMenu);
+		};
+	});
+
+	function openShare() {
+		closeMenu();
+		shareOpen = true;
+	}
+
+	function editProject() {
+		closeMenu();
+		onedit?.();
+	}
+
+	function removeProject() {
+		closeMenu();
+		if (!active) return;
+		if (confirm(`Удалить проект «${active.name}»?`)) {
+			projectsStore.remove(active.id);
+			goto(`${base}/`);
+		}
+	}
 
 	async function copyShare() {
 		if (!active) return;
 		const url = projectsStore.shareLink(active.id, includePat);
 		await copyText(url);
-		projectsStore.flash(includePat ? 'Ссылка с PAT скопирована — не публикуйте её публично' : 'Ссылка на проект скопирована в буфер');
+		projectsStore.flash(
+			includePat
+				? 'Ссылка с PAT скопирована — не публикуйте её публично'
+				: 'Ссылка на проект скопирована в буфер'
+		);
 		shareOpen = false;
 	}
 </script>
 
 <header class="top">
-	<div class="brand">
-		<div class="logo">
+	<a class="brand" href={`${base}/`} aria-label="СИНТЕКС — к проектам">
+		<span class="logo">
 			<UiIcon name="terminal" size={22} />
-		</div>
-		<div>
-			<h1>{title}</h1>
-			{#if subtitle}<p>{subtitle}</p>{/if}
-		</div>
-	</div>
+		</span>
+		<span class="brand-text">
+			<span class="brand-name">СИНТЕКС</span>
+			<span class="brand-tag">ai toolkit</span>
+			{#if projectPage && active}
+				<span class="brand-project">{active.name}</span>
+			{/if}
+		</span>
+	</a>
+
 	<div class="controls">
-		{#if active}
-			<a class="link-back" href={`${base}/`}>
-				<UiIcon name="arrow_back" size={16} /> К проектам
-			</a>
-			<div class="active-badge">
-				<UiIcon name="folder" size={16} />
-				<span>{active.name}</span>
+		{#if actions}{@render actions()}{/if}
+
+		{#if projectPage && active}
+			<div class="menu-wrap" bind:this={menuRoot} onfocusout={onFocusOut}>
+				<UiButton variant="ghost" title="Действия" onclick={toggleMenu}>
+					<UiIcon name="more_vert" size={20} />
+				</UiButton>
+				{#if menuOpen}
+					<div class="popover">
+						<button type="button" class="pop-item" onclick={openShare}>
+							<UiIcon name="share" size={16} /> Поделиться ссылкой
+						</button>
+						<button type="button" class="pop-item" onclick={editProject}>
+							<UiIcon name="edit" size={16} /> Редактировать
+						</button>
+						<button type="button" class="pop-item danger" onclick={removeProject}>
+							<UiIcon name="delete" size={16} /> Удалить
+						</button>
+					</div>
+				{/if}
 			</div>
-			<UiButton onclick={() => (shareOpen = !shareOpen)}>
-				<UiIcon name="share" size={16} /> Поделиться
-			</UiButton>
 		{/if}
 	</div>
 </header>
@@ -96,11 +178,14 @@
 		display: flex;
 		align-items: center;
 		gap: var(--sp-3);
+		text-decoration: none;
+		color: inherit;
+		min-width: 0;
 	}
 
 	.logo {
-		width: 40px;
-		height: 40px;
+		width: 38px;
+		height: 38px;
 		border-radius: var(--r-md);
 		background: var(--c-accent);
 		color: var(--c-accent-text);
@@ -110,17 +195,36 @@
 		box-shadow: var(--shadow-sm);
 	}
 
-	h1 {
-		margin: 0;
-		font-size: var(--fs-lg);
-		line-height: 1.2;
-		letter-spacing: -0.01em;
+	.brand-text {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.05;
+		min-width: 0;
 	}
 
-	.brand p {
-		margin: 0;
+	.brand-name {
+		font-size: 18px;
+		font-weight: 800;
+		letter-spacing: 0.14em;
+		color: var(--c-text);
+	}
+
+	.brand-tag {
+		font-size: 11px;
+		font-weight: 500;
+		letter-spacing: 0.08em;
+		color: var(--c-muted);
+		margin-top: 2px;
+	}
+
+	.brand-project {
+		margin-top: 4px;
 		font-size: var(--fs-xs);
 		color: var(--c-muted);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		max-width: 240px;
 	}
 
 	.controls {
@@ -130,36 +234,51 @@
 		flex-wrap: wrap;
 	}
 
-	.link-back {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		font-size: var(--fs-sm);
-		text-decoration: none;
-		color: var(--c-muted);
-		padding: var(--sp-1) var(--sp-2);
-		border-radius: var(--r-sm);
-		background: var(--c-surface-2);
+	.menu-wrap {
+		position: relative;
 	}
 
-	.link-back:hover {
-		color: var(--c-text);
-	}
-
-	.active-badge {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		font-size: var(--fs-sm);
-		font-weight: 600;
-		background: var(--c-surface-2);
+	.popover {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 4px);
+		background: var(--c-surface);
 		border: 1px solid var(--c-border);
 		border-radius: var(--r-sm);
-		padding: var(--sp-1) var(--sp-3);
-		max-width: 240px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		box-shadow: var(--shadow-lg);
+		padding: 4px;
+		display: flex;
+		flex-direction: column;
+		min-width: 200px;
+		z-index: 30;
+	}
+
+	.pop-item {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-2);
+		border: none;
+		background: transparent;
+		padding: var(--sp-2) var(--sp-3);
+		text-align: left;
+		font-size: var(--fs-sm);
+		border-radius: var(--r-sm);
+		cursor: pointer;
+		color: var(--c-text);
+		width: 100%;
+	}
+
+	.pop-item:hover {
+		background: var(--c-surface-2);
+		color: var(--c-accent);
+	}
+
+	.pop-item.danger {
+		color: var(--c-over-text);
+	}
+
+	.pop-item.danger:hover {
+		background: var(--c-warn-bg);
 	}
 
 	.share-banner {

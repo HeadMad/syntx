@@ -20,20 +20,16 @@
 </script>
 
 <svelte:head>
-	<title>Syntx AI Toolkit — проекты</title>
+	<title>СИНТЕКС — ai toolkit</title>
 </svelte:head>
 
-<WorkspaceLayout title="Syntx AI Toolkit" subtitle="Управление ИИ-проектами, стеком и промптами">
-	<div class="home-header">
-		<div class="intro">
-			<h2>Ваши проекты</h2>
-			<p>Выберите проект для генерации стартовых и системных промптов или создайте новый через пошаговый мастер.</p>
-		</div>
+<WorkspaceLayout>
+	{#snippet actions()}
 		<UiButton variant="primary" onclick={() => (showWizard = !showWizard)}>
 			<UiIcon name={showWizard ? 'close' : 'add'} size={18} />
 			{showWizard ? 'Скрыть мастер' : 'Добавить проект'}
 		</UiButton>
-	</div>
+	{/snippet}
 
 	{#if showWizard}
 		<div class="wizard-section">
@@ -45,37 +41,6 @@
 </WorkspaceLayout>
 
 <style>
-	.home-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--sp-3);
-		flex-wrap: wrap;
-		background: var(--c-surface);
-		border: 1px solid var(--c-border);
-		border-radius: var(--r-lg);
-		padding: var(--sp-5);
-		box-shadow: var(--shadow-sm);
-	}
-
-	.intro {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-
-	h2 {
-		margin: 0;
-		font-size: var(--fs-2l);
-		letter-spacing: -0.02em;
-	}
-
-	.intro p {
-		margin: 0;
-		color: var(--c-muted);
-		font-size: var(--fs-sm);
-	}
-
 	.wizard-section {
 		animation: fadeIn var(--dur-fast) ease-out;
 	}

@@ -16,6 +16,7 @@
 		new Date(ts).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
 	function open(id) {
+		projectsStore.select(id);
 		goto(`${base}/project/?id=${id}`);
 	}
 

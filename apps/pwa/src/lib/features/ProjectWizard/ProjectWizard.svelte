@@ -21,12 +21,49 @@
 		resetStack
 	} from '$lib/js/protocolAdapter/index.js';
 
-	let draft = $state(defaultDraft());
+	let { project = null, onSaved = null, onCancel = null } = $props();
+
+	function draftFromProject(p) {
+		return {
+			...defaultDraft(),
+			name: p.name ?? '',
+			format: p.format ?? 'single',
+			rootName: p.rootName ?? 'syntx-toolkit',
+			modules: (p.modules ?? []).map((module) => ({ ...module, stack: [...(module.stack ?? [])] })),
+			atomicArch: p.atomicArch,
+			rules: [...(p.rules ?? [])],
+			memory: p.memory,
+			github: p.github?.enabled ?? true,
+			repoUrl: p.github?.repoUrl ?? '',
+			branch: p.github?.branch ?? 'main',
+			tokenPath: p.github?.tokenPath ?? '/tmp/.gh_token',
+			pat: p.github?.pat ?? '',
+			scenario: p.prompts?.scenario,
+			task: p.prompts?.task ?? '',
+			entry: p.prompts?.entry ?? '',
+			startSkills: [...(p.prompts?.startSkills ?? [])],
+			startRules: [...(p.prompts?.startRules ?? [])],
+			modelId: p.prompts?.modelId,
+			roleId: p.prompts?.roleId,
+			modelSkills: [...(p.prompts?.modelSkills ?? [])]
+		};
+	}
+
+	function cacheFromDraft(d) {
+		const cache = {};
+		for (const module of d.modules ?? []) {
+			if (module.archetypeId) cache[module.archetypeId] = [...(module.stack ?? [])];
+		}
+		return cache;
+	}
+
+	let draft = $state(project ? draftFromProject(project) : defaultDraft());
 	let step = $state(0);
 	let error = $state('');
+	const editing = $derived(Boolean(project));
 
 	// Кэш стёков для каждого архетипа, чтобы при возврате к выбору сохранялось состояние технологий
-	let stackCache = $state({});
+	let stackCache = $state(project ? cacheFromDraft(draft) : {});
 
 	const isMono = $derived(draft.format === 'mono');
 	const sections = $derived(visibleSections(projectsStore.mode, draft));
@@ -112,10 +149,15 @@
 			error = 'Укажите название проекта';
 			return;
 		}
-		const project = projectsStore.create(draft);
+		if (project) {
+			projectsStore.update(project.id, draft);
+			onSaved?.();
+			return;
+		}
+		const created = projectsStore.create(draft);
 		draft = defaultDraft();
 		step = 0;
-		goto(`${base}/project/?id=${project.id}`);
+		goto(`${base}/project/?id=${created.id}`);
 	}
 </script>
 
@@ -129,7 +171,9 @@
 						type="button"
 						class={step === s ? 'dot active' : step > s ? 'dot done' : 'dot'}
 						onclick={() => (step = s)}
-						aria-label="Шаг {s + 1}"
+						aria-label="Шаг {s + 1}: {stepTitles[s]}"
+						title="Шаг {s + 1}: {stepTitles[s]}"
+						data-edit={step > s ? 'true' : undefined}
 					>
 						{#if step > s}
 							<UiIcon name="check" size={14} />
@@ -376,13 +420,16 @@
 
 		<!-- Навигация мастера -->
 		<div class="wizard-actions">
-			{#if step > 0}
-				<UiButton onclick={prev}>
-					<UiIcon name="arrow_back" size={16} /> Назад
-				</UiButton>
-			{:else}
-				<div></div>
-			{/if}
+			<div class="left-actions">
+				{#if step > 0}
+					<UiButton onclick={prev}>
+						<UiIcon name="arrow_back" size={16} /> Назад
+					</UiButton>
+				{/if}
+				{#if onCancel}
+					<UiButton variant="ghost" onclick={onCancel}>Отмена</UiButton>
+				{/if}
+			</div>
 
 			{#if step < 2}
 				<UiButton variant="primary" onclick={next}>
@@ -390,7 +437,11 @@
 				</UiButton>
 			{:else}
 				<UiButton variant="primary" onclick={create}>
-					<UiIcon name="rocket_launch" size={16} /> Создать проект
+					{#if editing}
+						<UiIcon name="save" size={16} /> Сохранить изменения
+					{:else}
+						<UiIcon name="rocket_launch" size={16} /> Создать проект
+					{/if}
 				</UiButton>
 			{/if}
 		</div>
@@ -794,6 +845,13 @@
 		padding: var(--sp-3);
 		font-size: var(--fs-sm);
 		margin-top: var(--sp-4);
+	}
+
+	.left-actions {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-2);
+		flex-wrap: wrap;
 	}
 
 	.wizard-actions {

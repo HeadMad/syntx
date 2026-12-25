@@ -32,7 +32,7 @@
 - `ReauthBox/` (`ReauthBox.svelte`) — Компактная карточка восстановления доступа к репо: токен, клон и продолжение с
 
 ## apps/pwa/src/lib/widgets/
-- `WorkspaceLayout/` (`WorkspaceLayout.svelte`) — Каркас экрана: шапка с переключателем Простой/Профи, навигацией, шарингом и
+- `WorkspaceLayout/` (`WorkspaceLayout.svelte`) — Каркас экрана: компактная шапка СИНТЕКС / ai toolkit, слот actions, меню
 
 ## apps/pwa/src/routes/
 - `/` — Главный экран: список проектов и мастер создания

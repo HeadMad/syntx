@@ -137,6 +137,44 @@ class ProjectsStore {
 		return project;
 	}
 
+	/** Обновляет проект из черновика мастера (редактирование). */
+	update(id, draft) {
+		const existing = this.projects.find((item) => item.id === id);
+		if (!existing) return null;
+		const current = $state.snapshot(existing);
+		const updated = normalizeProject({
+			...current,
+			name: draft.name,
+			format: draft.format,
+			rootName: draft.rootName,
+			modules: $state.snapshot(draft.modules),
+			atomicArch: draft.atomicArch,
+			rules: [...(draft.rules ?? [])],
+			memory: draft.memory,
+			github: {
+				enabled: draft.github,
+				repoUrl: draft.repoUrl,
+				branch: draft.branch,
+				tokenPath: draft.tokenPath,
+				pat: draft.pat
+			},
+			prompts: {
+				...current.prompts,
+				scenario: draft.scenario,
+				task: draft.task,
+				entry: draft.entry,
+				startSkills: draft.startSkills,
+				startRules: draft.startRules,
+				modelId: draft.modelId,
+				roleId: draft.roleId,
+				modelSkills: draft.modelSkills
+			}
+		});
+		this.#mutate(id, () => updated);
+		this.flash('Проект обновлён');
+		return this.projects.find((item) => item.id === id) ?? null;
+	}
+
 	/** Обновляет верхние поля проекта. */
 	patchProject(id, patch) {
 		this.#mutate(id, (project) => ({ ...project, ...patch }));

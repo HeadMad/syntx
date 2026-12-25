@@ -2,11 +2,32 @@
 	"name": "WorkspaceLayout",
 	"type": "widget",
 	"svelteVersion": 5,
-	"description": "Каркас экрана: шапка с переключателем Простой/Профи, навигацией, шарингом и блоком Re-auth",
-	"imports": ["projectsStore", "UiButton", "ReauthBox", "clipboard"],
+	"description": "Каркас экрана: компактная шапка СИНТЕКС / ai toolkit, слот actions, меню проекта (поделиться, редактировать, удалить) и Re-auth",
+	"imports": [
+		"projectsStore",
+		"UiButton",
+		"ReauthBox",
+		"clipboard",
+		"UiIcon"
+	],
 	"props": [
-		{ "name": "title", "type": "string", "required": false, "defaultValue": "'Syntx AI Toolkit'" },
-		{ "name": "subtitle", "type": "string", "required": false, "defaultValue": "''" },
-		{ "name": "showReauth", "type": "boolean", "required": false, "defaultValue": false }
+		{
+			"name": "projectPage",
+			"type": "boolean",
+			"required": false,
+			"defaultValue": false
+		},
+		{
+			"name": "onedit",
+			"type": "(() => void)|null",
+			"required": false,
+			"defaultValue": "null"
+		},
+		{
+			"name": "showReauth",
+			"type": "boolean",
+			"required": false,
+			"defaultValue": false
+		}
 	]
 }
