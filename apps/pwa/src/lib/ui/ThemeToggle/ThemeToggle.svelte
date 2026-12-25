@@ -7,7 +7,7 @@
 </script>
 
 <UiButton
-	variant="ghost"
+	variant="icon-plain"
 	title={dark ? 'Включить светлую тему' : 'Включить тёмную тему'}
 	onclick={() => themeStore.toggle()}
 >

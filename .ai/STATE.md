@@ -1,15 +1,16 @@
 # STATE
 
 ## Сделано
-- Дизайн реорганизован под дизайн-систему GitHub (светлая и тёмная темы: цвета фона, поверхностей, границ, акцентов и кнопок в стиле GitHub).
-- Кнопки в шапке (иконка закрытия, меню действий, переключение темы) переведены на новый вариант `variant="icon-plain"` — без обводки, без фона, с мягкой подсветкой при наведении.
-- Выполнена проверка и сборка (`pnpm --filter pwa build`).
+- Мастер проекта разбит на 6 экранов:
+  0) Формат репозитория; 1) Название и привязка репозитория (имя, модули, GitHub, URL, ветка, токен, PAT);
+  2) Тип проекта — простой список без иконок-опций; 3) Технологии — список чекбоксов (не теги) + своя технология;
+  4) Архитектура — atomic-архитектура разложена на 6 слоёв списком + пакеты правил списком; 5) Вторая память и файлы агента.
+- Внизу каждого экрана — закреплённая строка кнопок в один ряд: «Назад» ~30% ширины, «Далее»/«Создать» — остальное.
+- `WIZARD_STEPS` расширен до 6 заголовков; степпер в `WorkspaceLayout` стал динамическим по их количеству.
 
-## Измененные файлы
-- apps/pwa/src/app.css
-- apps/pwa/src/lib/ui/UiButton/UiButton.svelte
-- apps/pwa/src/lib/ui/UiMenu/UiMenu.svelte
-- apps/pwa/src/lib/ui/ThemeToggle/ThemeToggle.svelte
+## Изменённые файлы
+- apps/pwa/src/lib/features/ProjectWizard/ProjectWizard.svelte
+- apps/pwa/src/lib/js/protocolAdapter/protocolAdapter.js
 - apps/pwa/src/lib/widgets/WorkspaceLayout/WorkspaceLayout.svelte
 - .ai/MAP.md
 

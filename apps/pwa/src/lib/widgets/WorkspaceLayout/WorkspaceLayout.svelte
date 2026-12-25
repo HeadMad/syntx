@@ -64,7 +64,7 @@
 <header class="top">
 	{#if wizard}
 		<div class="wizard-head">
-			<UiButton variant="ghost" title="Закрыть проект" onclick={() => {
+			<UiButton variant="icon-plain" title="Закрыть проект" onclick={() => {
 				if (confirm('Закрыть редактор проекта? Все несохраненные изменения будут потеряны.')) {
 					onback?.();
 				}
@@ -72,7 +72,7 @@
 				<UiIcon name="close" size={20} />
 			</UiButton>
 			<div class="stepper" aria-label="Шаги мастера">
-				{#each Array(3) as _, s}
+				{#each stepTitles as _, s}
 					<button
 						type="button"
 						class={s === step ? 'sdot active' : s > step ? 'sdot' : 'sdot done'}
@@ -86,7 +86,7 @@
 							<span>{s + 1}</span>
 						{/if}
 					</button>
-					{#if s < 2}
+					{#if s < stepTitles.length - 1}
 						<span class={s < step ? 'sline done' : 'sline'} aria-hidden="true"></span>
 					{/if}
 				{/each}
