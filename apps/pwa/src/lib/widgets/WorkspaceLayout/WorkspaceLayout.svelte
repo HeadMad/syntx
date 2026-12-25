@@ -4,6 +4,7 @@
 	import { projectsStore } from '$lib/state/projectsStore/index.js';
 	import UiButton from '$lib/ui/UiButton/index.js';
 	import UiIcon from '$lib/ui/UiIcon/index.js';
+	import ThemeToggle from '$lib/ui/ThemeToggle/index.js';
 	import UiMenu from '$lib/ui/UiMenu/index.js';
 	import ReauthBox from '$lib/features/ReauthBox/index.js';
 	import { copyText } from '$lib/js/clipboard/index.js';
