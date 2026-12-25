@@ -42,7 +42,7 @@
 	}
 </script>
 
-<div class="projects-container" bind:this={menuRoot} onfocusout={onFocusOut}>
+<div class="projects-container">
 	{#each projects as project (project.id)}
 		<div class="project-card" role="button" tabindex="0" onclick={() => open(project.id)} onkeydown={(e) => e.key === 'Enter' && open(project.id)}>
 			<div class="icon-wrap">
