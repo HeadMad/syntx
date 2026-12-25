@@ -101,11 +101,24 @@
 	let stackCache = $state(project ? cacheFromDraft(draft) : {});
 
 	const ruleOptions = $derived(RULES.filter((pack) => !pack.always));
+	const BASE_ARCHETYPES = ARCHETYPES.filter((item) => item.id !== 'custom');
+	const CUSTOM_ARCHETYPE = ARCHETYPES.find((item) => item.id === 'custom') ?? null;
 	const activeModule = $derived(draft.modules[0]);
 	const modulesList = $derived(isMono ? draft.modules : [activeModule]);
 
 	function pickFormat(format) {
 		draft.format = format;
+	}
+
+	function archetypesFor(module) {
+		return module.archetypeId === 'custom' && CUSTOM_ARCHETYPE
+			? [...BASE_ARCHETYPES, { ...CUSTOM_ARCHETYPE, title: 'Свой тип проекта' }]
+			: BASE_ARCHETYPES;
+	}
+
+	function addOwnArchetype(module) {
+		if (module.archetypeId === 'custom') return;
+		pickArchetype(module, 'custom');
 	}
 
 	function pickArchetype(module, archetypeId) {
@@ -200,7 +213,7 @@
 
 <div class="wizard-wrap">
 	{#if step === 0}
-		<UiCard title="Формат репозитория" subtitle="Выберите структуру репозитория под ваш проект">
+		<UiCard title="Формат репозитория">
 			<div class="format-grid">
 				<button
 					type="button"
@@ -229,7 +242,7 @@
 			</div>
 		</UiCard>
 	{:else if step === 1}
-		<UiCard title="Название и описание" subtitle="Короткое описание показывается в шапке проекта и в карточке проекта">
+		<UiCard title="Название и описание">
 			<div class="block">
 				<label class="field">
 					<span class="label">Название проекта</span>
@@ -247,7 +260,7 @@
 		</UiCard>
 
 		{#if isMono}
-			<UiCard title="Монорепозиторий" subtitle="Список приложений и пакетов — путь от корня репозитория">
+			<UiCard title="Монорепозиторий">
 				<div class="block">
 					<div class="list-block">
 						<span class="label">Структура подмодулей</span>
@@ -267,7 +280,7 @@
 			</UiCard>
 		{/if}
 
-		<UiCard title="Привязка репозитория" subtitle="GitHub-репозиторий, в который агент пушит изменения">
+		<UiCard title="Привязка репозитория">
 			{#snippet leading()}
 				<input type="checkbox" bind:checked={draft.github} title="Работа через GitHub" />
 			{/snippet}
@@ -278,20 +291,18 @@
 						<span class="label">URL репозитория</span>
 						<UiInput placeholder="https://github.com/owner/repo" bind:value={draft.repoUrl} />
 					</label>
-					<div class="two-col">
-						<label class="field">
-							<span class="label">Ветка</span>
-							<UiInput placeholder="main" bind:value={draft.branch} />
-						</label>
-						<label class="field">
-							<span class="label">Путь к токену в песочнице</span>
-							<UiInput placeholder="/tmp/.gh_token" bind:value={draft.tokenPath} />
-						</label>
-					</div>
+					<label class="field">
+						<span class="label">Ветка</span>
+						<UiInput placeholder="main" bind:value={draft.branch} />
+					</label>
 					<label class="field">
 						<span class="label">GitHub PAT</span>
 						<UiInput type="password" placeholder="github_pat_…" bind:value={draft.pat} />
 						<span class="hint-text">Хранится только в этом браузере и не уходит на серверы</span>
+					</label>
+					<label class="field">
+						<span class="label">Путь к токену в песочнице</span>
+						<UiInput placeholder="/tmp/.gh_token" bind:value={draft.tokenPath} />
 					</label>
 				{/if}
 			</div>
@@ -300,10 +311,9 @@
 		{#each modulesList as module (module.id)}
 			<UiCard
 				title={isMono ? module.path || 'Модуль' : 'Тип проекта'}
-				subtitle="Выберите один тип проекта — раскроются его технологии"
 			>
 				<div class="acc">
-					{#each ARCHETYPES as archetype (archetype.id)}
+					{#each archetypesFor(module) as archetype (archetype.id)}
 						<div class={module.archetypeId === archetype.id ? 'acc-item open' : 'acc-item'}>
 							<button
 								type="button"
@@ -351,10 +361,15 @@
 						</div>
 					{/each}
 				</div>
+				{#if module.archetypeId !== 'custom'}
+					<button type="button" class="add-own" onclick={() => addOwnArchetype(module)}>
+						<UiIcon name="add" size={16} /> Добавить свой
+					</button>
+				{/if}
 			</UiCard>
 		{/each}
 	{:else if step === 3}
-		<UiCard title="Архитектура" subtitle="Пакеты правил и структура слоёв проекта">
+		<UiCard title="Архитектура">
 			<label class="check-row">
 				<input type="checkbox" bind:checked={draft.atomicArch} />
 				<span>Использовать HeadMad/atomic-architecture</span>
@@ -364,7 +379,7 @@
 		{#if draft.atomicArch}
 			<UiCard
 				title="Слои архитектуры"
-				subtitle="Импорты только вниз: routes → widgets → features → ui → state → js"
+				hint="Импорты только вниз: routes → widgets → features → ui → state → js"
 			>
 				<div class="info-list">
 					{#each ATOMIC_LAYERS as layer (layer.id)}
@@ -376,7 +391,7 @@
 				</div>
 			</UiCard>
 
-			<UiCard title="Пакеты правил" subtitle="core подключается всегда, остальные — по необходимости">
+			<UiCard title="Пакеты правил" hint="core подключается всегда, остальные — по необходимости">
 				<div class="option-list">
 					{#each ruleOptions as pack (pack.id)}
 						<label class="option-row check">
@@ -392,7 +407,7 @@
 			</UiCard>
 		{/if}
 	{:else}
-		<UiCard title="Вторая память" subtitle="Состояние и карта проекта, чтобы агент не терял контекст">
+		<UiCard title="Вторая память">
 			<label class="check-row">
 				<input type="checkbox" bind:checked={draft.memory} />
 				<span>Вторая память (.ai/) — STATE.md + MAP.md + ai-sync.js</span>
@@ -400,7 +415,7 @@
 		</UiCard>
 
 		{#if draft.memory}
-			<UiCard title="Файлы агента" subtitle="Что появится в репозитории">
+			<UiCard title="Файлы агента">
 				<div class="info-list">
 					{#each AGENT_FILES as file (file.title)}
 						<div class="info-row">
@@ -626,16 +641,41 @@
 	.acc-head.active {
 		font-weight: 600;
 		color: var(--c-text);
+		background: var(--c-surface-2);
+	}
+
+	.acc-item.open {
+		background: var(--c-surface-2);
 	}
 
 	.acc-body {
 		display: flex;
 		flex-direction: column;
 		gap: var(--sp-3);
-		margin: var(--sp-3) var(--sp-3) var(--sp-3);
+		margin: 0 var(--sp-3) var(--sp-3);
 		padding: var(--sp-3);
-		background: var(--c-surface-2);
+		background: var(--c-surface);
+		border: 1px solid var(--c-border-subtle);
 		border-radius: var(--r-sm);
+	}
+
+	.add-own {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		align-self: flex-start;
+		margin-top: var(--sp-3);
+		padding: 0;
+		background: transparent;
+		border: none;
+		color: var(--c-accent);
+		font-size: var(--fs-sm);
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.add-own:hover {
+		text-decoration: underline;
 	}
 
 	.tech-list {

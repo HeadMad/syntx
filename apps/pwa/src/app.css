@@ -12,6 +12,7 @@
 	--c-accent: #1f883d;
 	--c-accent-hover: #1a7f37;
 	--c-accent-text: #ffffff;
+	--c-control-accent: var(--c-accent);
 	--c-code-bg: #f6f8fa;
 	--c-code-text: #24292f;
 	--c-warn-bg: #fff8c5;
@@ -60,6 +61,7 @@
 	--c-accent: #2ea043;
 	--c-accent-hover: #3fb950;
 	--c-accent-text: #ffffff;
+	--c-control-accent: var(--c-accent);
 	--c-code-bg: #0d1117;
 	--c-code-text: #c9d1d9;
 	--c-warn-bg: #bb800926;
@@ -104,6 +106,13 @@ select,
 textarea {
 	font: inherit;
 	color: inherit;
+}
+
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'],
+progress {
+	accent-color: var(--c-control-accent);
 }
 
 a {

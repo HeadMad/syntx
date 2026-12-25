@@ -347,13 +347,7 @@
 		<UiButton variant="primary" onclick={() => goto(`${base}/`)}>К проектам</UiButton>
 	</UiCard>
 {:else if !current}
-	<UiCard title="Промпты проекта" subtitle="Выберите промпт из списка, чтобы открыть его">
-		{#snippet actions()}
-			<UiButton variant="icon-plain" title="Добавить промпт" onclick={openNew}>
-				<UiIcon name="add" size={20} />
-			</UiButton>
-		{/snippet}
-
+	<UiCard title="Промпты проекта">
 		<div class="plist">
 			{#each items as item (item.id)}
 				<button type="button" class="prow" onclick={() => open(item.id)}>
@@ -366,6 +360,9 @@
 				</button>
 			{/each}
 		</div>
+		<button type="button" class="add-own" onclick={openNew}>
+			<UiIcon name="add" size={16} /> Добавить промпт
+		</button>
 	</UiCard>
 {:else}
 	<div class="detail-head">
@@ -377,7 +374,7 @@
 
 	{#if selected === 'new'}
 		<div class="grid">
-			<UiCard title="Новый промпт" subtitle="Тип промпта, роль, навыки и свободный текст">
+			<UiCard title="Новый промпт">
 				{@render promptForm(newDraft, (fields) => Object.assign(newDraft, fields))}
 				<div class="row actions-row">
 					<UiButton variant="primary" onclick={addPrompt}>
@@ -393,7 +390,7 @@
 		</div>
 	{:else if selected === 'start'}
 		<div class="grid">
-			<UiCard title="Стартовый промпт" subtitle="Сценарий, задача, точка входа, навыки и правила">
+			<UiCard title="Стартовый промпт">
 				<div class="form">
 					<label class="field">
 						<span class="label">Сценарий</span>
@@ -446,7 +443,7 @@
 		</div>
 	{:else if selected === 'common'}
 		<div class="grid">
-			<UiCard title="Системный (Общий)" subtitle="Автосборка: стек, слои, точки входа, .ai/, токен и запреты">
+			<UiCard title="Системный (Общий)">
 				<ul class="facts">
 					<li>Формат: {project.format === 'mono' ? `монорепозиторий ${project.rootName}` : 'одиночный проект'}</li>
 					<li>Архитектура: {project.atomicArch ? 'HeadMad/atomic-architecture' : 'выключена'}</li>
@@ -469,7 +466,7 @@
 		</div>
 	{:else if selected === 'model'}
 		<div class="grid">
-			<UiCard title="Системный (Для модели)" subtitle="Модель, роль и активные навыки">
+			<UiCard title="Системный (Для модели)">
 				<div class="form">
 					<label class="field">
 						<span class="label">Модель Syntx AI</span>
@@ -532,7 +529,7 @@
 		/>
 	{:else if custom}
 		<div class="grid">
-			<UiCard title="Промпт" subtitle="Тип, роль, навыки и свободный текст">
+			<UiCard title="Промпт">
 				{@render promptForm(custom, (fields) => patchCustom(custom.id, fields))}
 				<div class="row actions-row">
 					<UiButton variant="danger" onclick={() => removeCustom(custom.id)}>
@@ -549,6 +546,25 @@
 {/if}
 
 <style>
+	.add-own {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		align-self: flex-start;
+		margin-top: var(--sp-3);
+		padding: 0;
+		background: transparent;
+		border: none;
+		color: var(--c-accent);
+		font-size: var(--fs-sm);
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.add-own:hover {
+		text-decoration: underline;
+	}
+
 	.plist {
 		display: flex;
 		flex-direction: column;

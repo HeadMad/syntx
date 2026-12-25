@@ -6,12 +6,16 @@
 <section class="card {tone}">
 	{#if title || subtitle || actions}
 		<header class="head">
-			{#if title || actions || leading}
+			{#if title || actions || leading || hint}
 				<div class="head-row">
 					{#if leading}{@render leading()}{/if}
 					{#if title}<h2>{title}</h2>{/if}
-					{#if hint}<UiHint text={hint} />{/if}
-					{#if actions}<div class="head-actions">{@render actions()}</div>{/if}
+					{#if hint || actions}
+						<div class="head-right">
+							{#if hint}<UiHint text={hint} />{/if}
+							{#if actions}{@render actions()}{/if}
+						</div>
+					{/if}
 				</div>
 			{/if}
 			{#if subtitle}<p>{subtitle}</p>{/if}
@@ -53,11 +57,12 @@
 		font-size: var(--fs-lg);
 	}
 
-	.head-actions {
+	.head-right {
 		margin-left: auto;
 		display: flex;
 		align-items: center;
 		gap: var(--sp-2);
+		flex: none;
 	}
 
 	.head p {
