@@ -63,8 +63,12 @@
 <header class="top">
 	{#if wizard}
 		<div class="wizard-head">
-			<UiButton variant="ghost" title="Назад" onclick={() => onback?.()}>
-				<UiIcon name="arrow_back" size={20} />
+			<UiButton variant="ghost" title="Закрыть проект" onclick={() => {
+				if (confirm('Закрыть редактор проекта? Все несохраненные изменения будут потеряны.')) {
+					onback?.();
+				}
+			}}>
+				<UiIcon name="close" size={20} />
 			</UiButton>
 			<div class="stepper" aria-label="Шаги мастера">
 				{#each Array(3) as _, s}
@@ -91,9 +95,7 @@
 			{/if}
 		</div>
 		<div class="controls">
-			<UiButton variant="ghost" title="Удалить начатый проект" onclick={() => ondelete?.()}>
-				<UiIcon name="delete" size={20} />
-			</UiButton>
+			<ThemeToggle />
 		</div>
 	{:else}
 		<a class="brand" href={`${base}/`} aria-label="SYNTAX — к проектам">
