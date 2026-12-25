@@ -3,7 +3,7 @@
 	"type": "widget",
 	"svelteVersion": 5,
 	"description": "Каркас экрана: шапка SYNTAX / ai toolkit, слот actions, меню проекта (поделиться/редактировать/удалить), режим мастера (назад, степпер, корзина) и Re-auth",
-	"imports": ["projectsStore", "UiButton", "UiIcon", "UiMenu", "ReauthBox", "clipboard"],
+	"imports": ["projectsStore", "UiButton", "UiIcon", "UiMenu", "clipboard"],
 	"props": [
 		{ "name": "projectPage", "type": "boolean", "required": false, "defaultValue": false },
 		{ "name": "onedit", "type": "(() => void)|null", "required": false, "defaultValue": "null" },
