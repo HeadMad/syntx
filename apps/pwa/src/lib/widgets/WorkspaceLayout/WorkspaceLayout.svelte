@@ -1,10 +1,10 @@
 <script>
-	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { projectsStore } from '$lib/state/projectsStore/index.js';
 	import UiButton from '$lib/ui/UiButton/index.js';
 	import UiIcon from '$lib/ui/UiIcon/index.js';
+	import UiMenu from '$lib/ui/UiMenu/index.js';
 	import ReauthBox from '$lib/features/ReauthBox/index.js';
 	import { copyText } from '$lib/js/clipboard/index.js';
 
@@ -13,68 +13,38 @@
 		onedit = null,
 		showReauth = false,
 		actions = null,
+		wizard = false,
+		step = 0,
+		stepTitles = [],
+		onstep = null,
+		onback = null,
+		ondelete = null,
 		children
 	} = $props();
 
-	let menuOpen = $state(false);
 	let shareOpen = $state(false);
 	let includePat = $state(false);
-	let menuRoot = $state(null);
 
 	const active = $derived(projectsStore.active);
 
-	function closeMenu() {
-		menuOpen = false;
-	}
-
-	function toggleMenu(event) {
-		event.stopPropagation();
-		menuOpen = !menuOpen;
-	}
-
-	function onDocPointer(event) {
-		if (menuOpen && menuRoot && !menuRoot.contains(event.target)) closeMenu();
-	}
-
-	function onKey(event) {
-		if (event.key === 'Escape') {
-			closeMenu();
-			shareOpen = false;
-		}
-	}
-
-	function onFocusOut(event) {
-		if (menuOpen && menuRoot && !menuRoot.contains(event.relatedTarget)) closeMenu();
-	}
-
-	onMount(() => {
-		document.addEventListener('pointerdown', onDocPointer, true);
-		document.addEventListener('keydown', onKey);
-		window.addEventListener('blur', closeMenu);
-		return () => {
-			document.removeEventListener('pointerdown', onDocPointer, true);
-			document.removeEventListener('keydown', onKey);
-			window.removeEventListener('blur', closeMenu);
-		};
-	});
-
 	function openShare() {
-		closeMenu();
 		shareOpen = true;
 	}
 
-	function editProject() {
-		closeMenu();
-		onedit?.();
-	}
-
 	function removeProject() {
-		closeMenu();
 		if (!active) return;
 		if (confirm(`Удалить проект «${active.name}»?`)) {
 			projectsStore.remove(active.id);
 			goto(`${base}/`);
 		}
+	}
+
+	function projectMenuItems() {
+		return [
+			{ id: 'share', label: 'Поделиться ссылкой', icon: 'share', onclick: openShare },
+			{ id: 'edit', label: 'Редактировать', icon: 'edit', onclick: () => onedit?.() },
+			{ id: 'del', label: 'Удалить', icon: 'delete', danger: true, onclick: removeProject }
+		];
 	}
 
 	async function copyShare() {
@@ -91,43 +61,61 @@
 </script>
 
 <header class="top">
-	<a class="brand" href={`${base}/`} aria-label="СИНТЕКС — к проектам">
-		<span class="logo">
-			<UiIcon name="terminal" size={22} />
-		</span>
-		<span class="brand-text">
-			<span class="brand-name">СИНТЕКС</span>
-			<span class="brand-tag">ai toolkit</span>
-			{#if projectPage && active}
-				<span class="brand-project">{active.name}</span>
-			{/if}
-		</span>
-	</a>
-
-	<div class="controls">
-		{#if actions}{@render actions()}{/if}
-
-		{#if projectPage && active}
-			<div class="menu-wrap" bind:this={menuRoot} onfocusout={onFocusOut}>
-				<UiButton variant="ghost" title="Действия" onclick={toggleMenu}>
-					<UiIcon name="more_vert" size={20} />
-				</UiButton>
-				{#if menuOpen}
-					<div class="popover">
-						<button type="button" class="pop-item" onclick={openShare}>
-							<UiIcon name="share" size={16} /> Поделиться ссылкой
-						</button>
-						<button type="button" class="pop-item" onclick={editProject}>
-							<UiIcon name="edit" size={16} /> Редактировать
-						</button>
-						<button type="button" class="pop-item danger" onclick={removeProject}>
-							<UiIcon name="delete" size={16} /> Удалить
-						</button>
-					</div>
-				{/if}
+	{#if wizard}
+		<div class="wizard-head">
+			<UiButton variant="ghost" title="Назад" onclick={() => onback?.()}>
+				<UiIcon name="arrow_back" size={20} />
+			</UiButton>
+			<div class="stepper" aria-label="Шаги мастера">
+				{#each Array(3) as _, s}
+					<button
+						type="button"
+						class={s === step ? 'sdot active' : s > step ? 'sdot' : 'sdot done'}
+						title={stepTitles[s] ?? ''}
+						aria-label="Шаг {s + 1}: {stepTitles[s] ?? ''}"
+						onclick={() => onstep?.(s)}
+					>
+						{#if s < step}
+							<UiIcon name="check" size={14} />
+						{:else}
+							<span>{s + 1}</span>
+						{/if}
+					</button>
+					{#if s < 2}
+						<span class={s < step ? 'sline done' : 'sline'} aria-hidden="true"></span>
+					{/if}
+				{/each}
 			</div>
-		{/if}
-	</div>
+			{#if stepTitles[step]}
+				<span class="wizard-title">{stepTitles[step]}</span>
+			{/if}
+		</div>
+		<div class="controls">
+			<UiButton variant="ghost" title="Удалить начатый проект" onclick={() => ondelete?.()}>
+				<UiIcon name="delete" size={20} />
+			</UiButton>
+		</div>
+	{:else}
+		<a class="brand" href={`${base}/`} aria-label="SYNTAX — к проектам">
+			<span class="logo">
+				<UiIcon name="terminal" size={22} />
+			</span>
+			<span class="brand-text">
+				<span class="brand-name">SYNTAX</span>
+				<span class="brand-tag">ai toolkit</span>
+				{#if projectPage && active}
+					<span class="brand-project">{active.name}</span>
+				{/if}
+			</span>
+		</a>
+
+		<div class="controls">
+			{#if actions}{@render actions()}{/if}
+			{#if projectPage && active}
+				<UiMenu items={projectMenuItems()} title="Действия" />
+			{/if}
+		</div>
+	{/if}
 </header>
 
 {#if shareOpen && active}
@@ -227,58 +215,69 @@
 		max-width: 240px;
 	}
 
-	.controls {
+	.wizard-head {
 		display: flex;
 		align-items: center;
 		gap: var(--sp-3);
-		flex-wrap: wrap;
+		min-width: 0;
 	}
 
-	.menu-wrap {
-		position: relative;
-	}
-
-	.popover {
-		position: absolute;
-		right: 0;
-		top: calc(100% + 4px);
-		background: var(--c-surface);
-		border: 1px solid var(--c-border);
-		border-radius: var(--r-sm);
-		box-shadow: var(--shadow-lg);
-		padding: 4px;
-		display: flex;
-		flex-direction: column;
-		min-width: 200px;
-		z-index: 30;
-	}
-
-	.pop-item {
+	.stepper {
 		display: flex;
 		align-items: center;
 		gap: var(--sp-2);
-		border: none;
-		background: transparent;
-		padding: var(--sp-2) var(--sp-3);
-		text-align: left;
-		font-size: var(--fs-sm);
-		border-radius: var(--r-sm);
-		cursor: pointer;
-		color: var(--c-text);
-		width: 100%;
 	}
 
-	.pop-item:hover {
+	.sdot {
+		width: 30px;
+		height: 30px;
+		border-radius: 50%;
+		border: 1px solid var(--c-border);
 		background: var(--c-surface-2);
+		color: var(--c-muted);
+		display: grid;
+		place-items: center;
+		font-size: var(--fs-xs);
+		font-weight: 600;
+		cursor: pointer;
+		transition: all var(--dur-fast);
+	}
+
+	.sdot.active {
+		background: var(--c-accent);
+		border-color: var(--c-accent);
+		color: var(--c-accent-text);
+	}
+
+	.sdot.done {
+		background: var(--c-surface-3);
+		border-color: var(--c-accent);
 		color: var(--c-accent);
 	}
 
-	.pop-item.danger {
-		color: var(--c-over-text);
+	.sline {
+		width: 28px;
+		height: 2px;
+		background: var(--c-border);
 	}
 
-	.pop-item.danger:hover {
-		background: var(--c-warn-bg);
+	.sline.done {
+		background: var(--c-accent);
+	}
+
+	.wizard-title {
+		font-size: var(--fs-sm);
+		color: var(--c-muted);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.controls {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-2);
+		flex-wrap: wrap;
 	}
 
 	.share-banner {
@@ -338,6 +337,10 @@
 		.share-banner {
 			padding-left: var(--sp-3);
 			padding-right: var(--sp-3);
+		}
+
+		.wizard-title {
+			display: none;
 		}
 	}
 </style>

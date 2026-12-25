@@ -10,29 +10,31 @@
 ## apps/pwa/src/lib/state/
 - `customConfigsStore/` (`customConfigsStore.svelte.js`) — Стор пользовательских конфигов: свои роли, навыки и технологии в localStorage
 - `projectsStore/` (`projectsStore.svelte.js`) — Стор проектов: CRUD, режим Простой/Профи, localStorage и импорт из #cfg=
+- `themeStore/` (`themeStore.svelte.js`) — Тема light/dark: init(), toggle(), theme; сохраняется в localStorage и
 
 ## apps/pwa/src/lib/ui/
 - `CharCounter/` (`CharCounter.svelte`) — Живой счётчик символов N / 4000 с зелёной, жёлтой и красной индикацией
 - `Chip/` (`Chip.svelte`) — Чипс-переключатель с активным состоянием и aria-pressed
 - `ChipSelect/` (`ChipSelect.svelte`) — Мультиселект чипсами: label, hint, опции {id,label,title} и bindable массив id
 - `CopyCard/` (`CopyCard.svelte`) — Карточка с текстом промпта, плашкой-подсказкой и кнопкой копирования
+- `ThemeToggle/` (`ThemeToggle.svelte`) — Иконка-кнопка переключения светлой/тёмной темы (themeStore)
 - `UiButton/` (`UiButton.svelte`) — Кнопка с вариантами primary, ghost, danger
-- `UiCard/` (`UiCard.svelte`) — Карточка-секция с заголовком, подзаголовком и тоном default/accent/warn
+- `UiCard/` (`UiCard.svelte`) — Карточка с заголовком; hint выводится иконкой-подсказкой справа от заголовка
 - `UiHint/` (`UiHint.svelte`) — Иконка подсказки: по нажатию открывает поповер с текстом, скрывается по клику
 - `UiIcon/` (`UiIcon.svelte`) — Обёртка Material Symbols Outlined для технологичных иконок без эмодзи
 - `UiInput/` (`UiInput.svelte`) — Однострочное поле ввода с bindable value и обработчиками input/change
-- `UiPopover/` (`UiPopover.svelte`) — Контейнер поповера с автозакрытием при клике снаружи
+- `UiMenu/` (`UiMenu.svelte`) — Кнопка-иконка с меню на нативном popover API (top layer, не обрезается
 - `UiSelect/` (`UiSelect.svelte`) — Селект со строковыми или объектными опциями и bindable value
 - `UiTextarea/` (`UiTextarea.svelte`) — Многострочное поле ввода с bindable value и опциональным maxlength
 
 ## apps/pwa/src/lib/features/
-- `ProjectList/` (`ProjectList.svelte`) — Список проектов: открыть, поделиться ссылкой, дублировать, удалить
+- `ProjectList/` (`ProjectList.svelte`) — Список проектов: карточка открывает проект, действия в UiMenu (три точки)
 - `ProjectWizard/` (`ProjectWizard.svelte`) — Мастер проекта: шаг 0 формат репо, шаг 1 архетипы и стек, шаг 2 архитектура
 - `PromptGenerator/` (`PromptGenerator.svelte`) — Генератор трёх промптов: стартовый, системный общий и системный для модели, с
 - `ReauthBox/` (`ReauthBox.svelte`) — Компактная карточка восстановления доступа к репо: токен, клон и продолжение с
 
 ## apps/pwa/src/lib/widgets/
-- `WorkspaceLayout/` (`WorkspaceLayout.svelte`) — Каркас экрана: компактная шапка СИНТЕКС / ai toolkit, слот actions, меню
+- `WorkspaceLayout/` (`WorkspaceLayout.svelte`) — Каркас экрана: шапка SYNTAX / ai toolkit, слот actions, меню проекта
 
 ## apps/pwa/src/routes/
 - `/` — Главный экран: список проектов и мастер создания

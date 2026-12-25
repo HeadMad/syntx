@@ -2,11 +2,12 @@
 	"name": "UiCard",
 	"type": "component",
 	"svelteVersion": 5,
-	"description": "Карточка-секция с заголовком, подзаголовком и тоном default/accent/warn",
-	"imports": [],
+	"description": "Карточка с заголовком; hint выводится иконкой-подсказкой справа от заголовка",
+	"imports": ["UiHint"],
 	"props": [
 		{ "name": "title", "type": "string", "required": false, "defaultValue": "''" },
 		{ "name": "subtitle", "type": "string", "required": false, "defaultValue": "''" },
+		{ "name": "hint", "type": "string", "required": false, "defaultValue": "''" },
 		{ "name": "tone", "type": "string", "required": false, "defaultValue": "'default'" }
 	]
 }

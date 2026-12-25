@@ -1,8 +1,12 @@
 {
 	"name": "ProjectList",
-	"type": "component",
+	"type": "feature",
 	"svelteVersion": 5,
-	"description": "Список проектов: открыть, поделиться ссылкой, дублировать, удалить",
-	"imports": ["projectsStore", "UiCard", "UiButton", "clipboard", "protocolAdapter"],
-	"props": [{ "name": "projects", "type": "Project[]", "required": false, "defaultValue": "[]" }]
+	"description": "Список проектов: карточка открывает проект, действия в UiMenu (три точки), пустое состояние с кнопкой добавления",
+	"imports": ["projectsStore", "UiButton", "UiIcon", "UiMenu", "clipboard", "protocolAdapter"],
+	"props": [
+		{ "name": "projects", "type": "array", "required": false, "defaultValue": "[]" },
+		{ "name": "showEmpty", "type": "boolean", "required": false, "defaultValue": true },
+		{ "name": "onadd", "type": "(() => void)|null", "required": false, "defaultValue": "null" }
+	]
 }

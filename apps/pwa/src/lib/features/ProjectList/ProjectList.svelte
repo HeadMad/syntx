@@ -2,15 +2,13 @@
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { projectsStore } from '$lib/state/projectsStore/index.js';
-	import UiCard from '$lib/ui/UiCard/index.js';
 	import UiButton from '$lib/ui/UiButton/index.js';
 	import UiIcon from '$lib/ui/UiIcon/index.js';
-	import { onMount } from 'svelte';
+	import UiMenu from '$lib/ui/UiMenu/index.js';
 	import { copyText } from '$lib/js/clipboard/index.js';
-	import { projectSummary, archetypeById, archetypeIcon } from '$lib/js/protocolAdapter/index.js';
+	import { projectSummary, archetypeIcon } from '$lib/js/protocolAdapter/index.js';
 
-	let { projects = [] } = $props();
-	let menuOpenId = $state(null);
+	let { projects = [], showEmpty = true, onadd = null } = $props();
 
 	const fmt = (ts) =>
 		new Date(ts).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
@@ -20,65 +18,32 @@
 		goto(`${base}/project/?id=${id}`);
 	}
 
-	async function share(project, event) {
-		event.stopPropagation();
-		menuOpenId = null;
+	async function share(project) {
 		const url = projectsStore.shareLink(project.id, false);
 		if (!url) return;
 		await copyText(url);
 		projectsStore.flash('Ссылка на проект скопирована в буфер');
 	}
 
-	function duplicate(project, event) {
-		event.stopPropagation();
-		menuOpenId = null;
+	function duplicate(project) {
 		projectsStore.duplicate(project.id);
 	}
 
-	function remove(project, event) {
-		event.stopPropagation();
-		menuOpenId = null;
+	function remove(project) {
 		if (confirm(`Удалить проект «${project.name}»?`)) projectsStore.remove(project.id);
 	}
 
-	function toggleMenu(id, event) {
-		event.stopPropagation();
-		menuOpenId = menuOpenId === id ? null : id;
+	function menuItems(project) {
+		return [
+			{ id: 'share', label: 'Поделиться ссылкой', icon: 'share', onclick: () => share(project) },
+			{ id: 'copy', label: 'Дублировать', icon: 'content_copy', onclick: () => duplicate(project) },
+			{ id: 'del', label: 'Удалить', icon: 'delete', danger: true, onclick: () => remove(project) }
+		];
 	}
-
-	let menuRoot = $state(null);
-
-	function closeMenu() {
-		menuOpenId = null;
-	}
-
-	function onDocPointer(event) {
-		if (menuOpenId && menuRoot && !menuRoot.contains(event.target)) closeMenu();
-	}
-
-	function onKey(event) {
-		if (event.key === 'Escape') closeMenu();
-	}
-
-	function onFocusOut(event) {
-		if (menuOpenId && menuRoot && !menuRoot.contains(event.relatedTarget)) closeMenu();
-	}
-
-	onMount(() => {
-		document.addEventListener('pointerdown', onDocPointer, true);
-		document.addEventListener('keydown', onKey);
-		window.addEventListener('blur', closeMenu);
-		return () => {
-			document.removeEventListener('pointerdown', onDocPointer, true);
-			document.removeEventListener('keydown', onKey);
-			window.removeEventListener('blur', closeMenu);
-		};
-	});
 </script>
 
 <div class="projects-container" bind:this={menuRoot} onfocusout={onFocusOut}>
 	{#each projects as project (project.id)}
-		{@const archetype = archetypeById(project.modules?.[0]?.archetypeId)}
 		<div class="project-card" role="button" tabindex="0" onclick={() => open(project.id)} onkeydown={(e) => e.key === 'Enter' && open(project.id)}>
 			<div class="icon-wrap">
 				<UiIcon name={archetypeIcon(project.modules?.[0]?.archetypeId)} size={24} />
@@ -87,36 +52,26 @@
 				<span class="name">{project.name}</span>
 				<span class="meta">{projectSummary(project)} · Изменён {fmt(project.updatedAt)}</span>
 			</div>
-			<div class="actions">
-				<UiButton variant="primary" onclick={(e) => { e.stopPropagation(); open(project.id); }}>
+			<div class="actions" onclick={(e) => e.stopPropagation()}>
+				<UiButton variant="primary" onclick={() => open(project.id)}>
 					Открыть
 				</UiButton>
-				<div class="menu-wrap" onclick={(e) => e.stopPropagation()}>
-					<UiButton variant="ghost" title="Действия" onclick={(e) => toggleMenu(project.id, e)}>
-						<UiIcon name="more_vert" size={20} />
-					</UiButton>
-					{#if menuOpenId === project.id}
-						<div class="popover">
-							<button type="button" class="pop-item" onclick={(e) => share(project, e)}>
-								<UiIcon name="share" size={16} /> Поделиться ссылкой
-							</button>
-							<button type="button" class="pop-item" onclick={(e) => duplicate(project, e)}>
-								<UiIcon name="content_copy" size={16} /> Дублировать
-							</button>
-							<button type="button" class="pop-item danger" onclick={(e) => remove(project, e)}>
-								<UiIcon name="delete" size={16} /> Удалить
-							</button>
-						</div>
-					{/if}
-				</div>
+				<UiMenu items={menuItems(project)} title="Действия" />
 			</div>
 		</div>
-	{:else}
+	{/each}
+
+	{#if !projects.length && showEmpty}
 		<div class="empty">
 			<UiIcon name="folder_open" size={40} />
-			<p>Проектов пока нет. Соберите первый проект с помощью мастера ниже.</p>
+			<p>Проектов пока нет. Соберите первый проект с помощью мастера.</p>
+			{#if onadd}
+				<UiButton variant="primary" onclick={onadd}>
+					<UiIcon name="add" size={18} /> Добавить проект
+				</UiButton>
+			{/if}
 		</div>
-	{/each}
+	{/if}
 </div>
 
 <style>
@@ -184,52 +139,11 @@
 		flex: none;
 	}
 
-	.menu-wrap {
-		position: relative;
-	}
 
-	.popover {
-		position: absolute;
-		right: 0;
-		top: calc(100% + 4px);
-		background: var(--c-surface);
-		border: 1px solid var(--c-border);
-		border-radius: var(--r-sm);
-		box-shadow: var(--shadow-lg);
-		padding: 4px;
-		display: flex;
-		flex-direction: column;
-		min-width: 190px;
-		z-index: 30;
-	}
 
-	.pop-item {
-		display: flex;
-		align-items: center;
-		gap: var(--sp-2);
-		border: none;
-		background: transparent;
-		padding: var(--sp-2) var(--sp-3);
-		text-align: left;
-		font-size: var(--fs-sm);
-		border-radius: var(--r-sm);
-		cursor: pointer;
-		color: var(--c-text);
-		width: 100%;
-	}
 
-	.pop-item:hover {
-		background: var(--c-surface-2);
-		color: var(--c-accent);
-	}
 
-	.pop-item.danger {
-		color: var(--c-over-text);
-	}
 
-	.pop-item.danger:hover {
-		background: var(--c-warn-bg);
-	}
 
 	.empty {
 		display: flex;

@@ -1,0 +1,8 @@
+{
+	"name": "themeStore",
+	"type": "store",
+	"svelteVersion": 5,
+	"description": "Тема light/dark: init(), toggle(), theme; сохраняется в localStorage и применяется через data-theme на html",
+	"imports": [],
+	"exports": ["themeStore"]
+}

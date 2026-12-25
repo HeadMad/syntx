@@ -12,6 +12,7 @@
 	import ChipSelect from '$lib/ui/ChipSelect/index.js';
 	import {
 		ARCHETYPES,
+		WIZARD_STEPS,
 		RULES,
 		archetypeById,
 		archetypeIcon,
@@ -21,7 +22,7 @@
 		resetStack
 	} from '$lib/js/protocolAdapter/index.js';
 
-	let { project = null, onSaved = null, onCancel = null } = $props();
+	let { project = null, onSaved = null, onCancel = null, step = $bindable(0), headerStepper = false } = $props();
 
 	function draftFromProject(p) {
 		return {
@@ -58,7 +59,6 @@
 	}
 
 	let draft = $state(project ? draftFromProject(project) : defaultDraft());
-	let step = $state(0);
 	let error = $state('');
 	const editing = $derived(Boolean(project));
 
@@ -71,11 +71,7 @@
 		RULES.filter((pack) => !pack.always).map((pack) => ({ id: pack.id, label: pack.title.split(' — ')[0], title: pack.summary }))
 	);
 
-	const stepTitles = [
-		'Формат репозитория проекта',
-		'Тип проекта и стек технологий',
-		'Архитектура, память и GitHub'
-	];
+	const stepTitles = WIZARD_STEPS;
 
 	function activeModule() {
 		return draft.modules[0] ?? draft.modules[encodeURIComponent(0)];
@@ -165,6 +161,7 @@
 	<UiCard>
 		<!-- Лаконичный степпер -->
 		<div class="stepper-head">
+			{#if !headerStepper}
 			<div class="dots">
 				{#each [0, 1, 2] as s}
 					<button
@@ -186,8 +183,9 @@
 					{/if}
 				{/each}
 			</div>
+			{/if}
 			<div class="step-title-block">
-				<span class="step-badge">Шаг {step + 1} из 3</span>
+				{#if !headerStepper}<span class="step-badge">Шаг {step + 1} из 3</span>{/if}
 				<h2>{stepTitles[step]}</h2>
 			</div>
 		</div>
@@ -380,8 +378,10 @@
 											onchange={(event) => (draft[field.key] = event.currentTarget.checked)}
 										/>
 										<span class="toggle-text">
-											<strong>{field.label}</strong>
-											{#if field.hint}<UiHint text={field.hint} />{/if}
+											<span class="label-row">
+												<strong>{field.label}</strong>
+												{#if field.hint}<UiHint text={field.hint} />{/if}
+											</span>
 										</span>
 									</label>
 								{:else if field.type === 'multiselect'}
@@ -393,16 +393,18 @@
 										onchange={(value) => (draft[field.key] = value)}
 									/>
 								{:else}
-									<label class="field">
-										<span class="label">{field.label}</span>
+									<div class="field">
+										<span class="label-row">
+											<span class="label">{field.label}</span>
+											{#if field.hint}<UiHint text={field.hint} />{/if}
+										</span>
 										<UiInput
 											type={field.type === 'password' ? 'password' : field.type === 'url' ? 'url' : 'text'}
 											placeholder={field.placeholder ?? ''}
 											value={draft[field.key] ?? ''}
 											oninput={(event) => (draft[field.key] = event.currentTarget.value)}
 										/>
-										{#if field.hint}<UiHint text={field.hint} />{/if}
-									</label>
+									</div>
 								{/if}
 							{/each}
 						</fieldset>
@@ -815,6 +817,12 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+	}
+
+	.label-row {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
 	}
 
 	.field {

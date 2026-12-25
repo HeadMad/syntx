@@ -1,0 +1,8 @@
+{
+	"name": "ThemeToggle",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Иконка-кнопка переключения светлой/тёмной темы (themeStore)",
+	"imports": ["themeStore", "UiButton", "UiIcon"],
+	"props": []
+}

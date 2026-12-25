@@ -1,0 +1,13 @@
+{
+	"name": "UiMenu",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "Кнопка-иконка с меню на нативном popover API (top layer, не обрезается, позиционируется по viewport): items [{id,label,icon,danger,onclick}]",
+	"imports": ["UiButton", "UiIcon"],
+	"props": [
+		{ "name": "items", "type": "array", "required": false, "defaultValue": "[]" },
+		{ "name": "icon", "type": "string", "required": false, "defaultValue": "'more_vert'" },
+		{ "name": "title", "type": "string", "required": false, "defaultValue": "'Действия'" },
+		{ "name": "variant", "type": "string", "required": false, "defaultValue": "'ghost'" }
+	]
+}

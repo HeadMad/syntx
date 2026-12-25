@@ -30,6 +30,13 @@ export const LIMIT = SYSTEM_LIMIT;
 export const WARN_AT = SYSTEM_WARN;
 export const SCENARIO_LIST = SCENARIOS;
 
+/** Заголовки шагов мастера проекта. */
+export const WIZARD_STEPS = [
+	'Формат репозитория проекта',
+	'Тип проекта и стек технологий',
+	'Архитектура, память и GitHub'
+];
+
 /** Мапа иконок Material Symbols для архетипов. */
 export const ARCHETYPE_ICONS = {
 	'web-pwa': 'globe',

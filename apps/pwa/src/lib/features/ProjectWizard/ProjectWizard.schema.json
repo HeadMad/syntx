@@ -2,37 +2,13 @@
 	"name": "ProjectWizard",
 	"type": "component",
 	"svelteVersion": 5,
-	"description": "Мастер проекта: шаг 0 формат репо, шаг 1 архетипы и стек, шаг 2 архитектура, память и GitHub",
-	"imports": [
-		"projectsStore",
-		"UiCard",
-		"UiButton",
-		"UiInput",
-		"UiSelect",
-		"UiIcon",
-		"Chip",
-		"ChipSelect",
-		"UiHint",
-		"protocolAdapter"
-	],
+	"description": "Мастер проекта: шаг 0 формат репо, шаг 1 архетипы и стек, шаг 2 архитектура, память и GitHub; умеет создание и редактирование, степпер можно вынести в шапку (headerStepper)",
+	"imports": ["projectsStore", "UiCard", "UiButton", "UiInput", "UiSelect", "UiIcon", "Chip", "ChipSelect", "UiHint", "protocolAdapter"],
 	"props": [
-		{
-			"name": "project",
-			"type": "object|null",
-			"required": false,
-			"defaultValue": "null"
-		},
-		{
-			"name": "onSaved",
-			"type": "(() => void)|null",
-			"required": false,
-			"defaultValue": "null"
-		},
-		{
-			"name": "onCancel",
-			"type": "(() => void)|null",
-			"required": false,
-			"defaultValue": "null"
-		}
+		{ "name": "project", "type": "object|null", "required": false, "defaultValue": "null" },
+		{ "name": "onSaved", "type": "(() => void)|null", "required": false, "defaultValue": "null" },
+		{ "name": "onCancel", "type": "(() => void)|null", "required": false, "defaultValue": "null" },
+		{ "name": "step", "type": "number", "required": false, "defaultValue": 0, "isBindable": true },
+		{ "name": "headerStepper", "type": "boolean", "required": false, "defaultValue": false }
 	]
 }

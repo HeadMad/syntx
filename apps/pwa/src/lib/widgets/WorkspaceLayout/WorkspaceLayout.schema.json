@@ -2,32 +2,17 @@
 	"name": "WorkspaceLayout",
 	"type": "widget",
 	"svelteVersion": 5,
-	"description": "Каркас экрана: компактная шапка СИНТЕКС / ai toolkit, слот actions, меню проекта (поделиться, редактировать, удалить) и Re-auth",
-	"imports": [
-		"projectsStore",
-		"UiButton",
-		"ReauthBox",
-		"clipboard",
-		"UiIcon"
-	],
+	"description": "Каркас экрана: шапка SYNTAX / ai toolkit, слот actions, меню проекта (поделиться/редактировать/удалить), режим мастера (назад, степпер, корзина) и Re-auth",
+	"imports": ["projectsStore", "UiButton", "UiIcon", "UiMenu", "ReauthBox", "clipboard"],
 	"props": [
-		{
-			"name": "projectPage",
-			"type": "boolean",
-			"required": false,
-			"defaultValue": false
-		},
-		{
-			"name": "onedit",
-			"type": "(() => void)|null",
-			"required": false,
-			"defaultValue": "null"
-		},
-		{
-			"name": "showReauth",
-			"type": "boolean",
-			"required": false,
-			"defaultValue": false
-		}
+		{ "name": "projectPage", "type": "boolean", "required": false, "defaultValue": false },
+		{ "name": "onedit", "type": "(() => void)|null", "required": false, "defaultValue": "null" },
+		{ "name": "showReauth", "type": "boolean", "required": false, "defaultValue": false },
+		{ "name": "wizard", "type": "boolean", "required": false, "defaultValue": false },
+		{ "name": "step", "type": "number", "required": false, "defaultValue": 0 },
+		{ "name": "stepTitles", "type": "string[]", "required": false, "defaultValue": "[]" },
+		{ "name": "onstep", "type": "((step:number) => void)|null", "required": false, "defaultValue": "null" },
+		{ "name": "onback", "type": "(() => void)|null", "required": false, "defaultValue": "null" },
+		{ "name": "ondelete", "type": "(() => void)|null", "required": false, "defaultValue": "null" }
 	]
 }

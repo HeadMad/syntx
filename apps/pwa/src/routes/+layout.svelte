@@ -3,12 +3,14 @@
 	import '../app.css';
 	import { projectsStore } from '$lib/state/projectsStore/index.js';
 	import { customConfigsStore } from '$lib/state/customConfigsStore/index.js';
+	import { themeStore } from '$lib/state/themeStore/index.js';
 
 	let { children } = $props();
 
 	onMount(() => {
 		projectsStore.init();
 		customConfigsStore.init();
+		themeStore.init();
 	});
 </script>
 

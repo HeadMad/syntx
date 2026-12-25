@@ -1,18 +1,20 @@
 # STATE
 
 ## Сделано
-- Бренд компактный: «СИНТЕКС» + таглайн «ai toolkit», логотип ведёт на главную (убран link «К проектам»).
-- Шапка очищена: убраны ссылка «К проектам», бейдж проекта и кнопка «Поделиться»; имя активного проекта — под заголовком бренда на странице проекта.
-- На странице проекта действия спрятаны в меню (три точки): Поделиться ссылкой, Редактировать, Удалить.
-- Мастер умеет редактировать существующий проект (ProjectWizard project/onSaved/onCancel, projectsStore.update) и кликать по пройденным шагам.
-- Главная: кнопка «Добавить проект» в шапке (слот actions), плашка из тела страницы убрана.
-- Исправлен баг списка: клик по строке/«Открыть» вызывает projectsStore.select(id) перед переходом.
+- Бренд SYNTAX (англ.) + таглайн ai toolkit; заголовки страниц обновлены.
+- Иконки подсказок — справа от заголовков (UiCard hint, ChipSelect, поля мастера).
+- Страница не масштабируется (viewport maximum-scale=1, user-scalable=no), прокрутка сохранена.
+- Поповеры переведены на нативный HTML popover API (top layer) с позиционированием по viewport: UiHint, новый UiMenu; удалён UiPopover.
+- Пустое состояние списка показывается только без мастера и содержит кнопку «Добавить проект».
+- Шапка: на главной иконка «+» и переключатель темы (ThemeToggle, тема в localStorage через data-theme).
+- В мастере шапка: кнопка «назад», степпер, иконка корзины (сброс/удаление); логотип и название скрыты.
+- Список проектов: действия в UiMenu, клик по строке/«Открыть» открывает выбранный проект.
 
 ## Изменённые файлы
-- apps/pwa/src/lib/widgets/WorkspaceLayout/*, routes/+page.svelte, routes/project/+page.svelte
-- apps/pwa/src/lib/features/{ProjectWizard,ProjectList}
-- apps/pwa/src/lib/state/projectsStore/projectsStore.svelte.js
-- .ai/MAP.md
+- apps/pwa/src/app.css, app.html, routes/{+layout.svelte,+page.svelte,project/+page.svelte}
+- apps/pwa/src/lib/ui/{UiCard,CopyCard,ChipSelect,UiHint,UiMenu(new),ThemeToggle(new)} (UiPopover удалён)
+- apps/pwa/src/lib/state/themeStore(new), widgets/WorkspaceLayout, features/{ProjectList,ProjectWizard}
+- apps/pwa/src/lib/js/protocolAdapter (WIZARD_STEPS), .ai/MAP.md
 
 ## Следующий шаг
 - Проверить деплой на GitHub Pages.
