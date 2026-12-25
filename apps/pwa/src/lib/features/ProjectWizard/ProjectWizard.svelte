@@ -5,6 +5,7 @@
 	import UiCard from '$lib/ui/UiCard/index.js';
 	import UiButton from '$lib/ui/UiButton/index.js';
 	import UiInput from '$lib/ui/UiInput/index.js';
+	import UiTextarea from '$lib/ui/UiTextarea/index.js';
 	import UiIcon from '$lib/ui/UiIcon/index.js';
 	import {
 		ARCHETYPES,
@@ -38,6 +39,7 @@
 	function draftFromProject(p) {
 		return {
 			name: p.name ?? '',
+			description: p.description ?? '',
 			format: p.format ?? 'single',
 			rootName: p.rootName ?? 'syntx-toolkit',
 			modules: (p.modules ?? []).map((module) => ({
@@ -76,6 +78,7 @@
 		const mod = newModule('web-pwa');
 		return {
 			name: '',
+			description: '',
 			format: 'single',
 			rootName: 'syntx-toolkit',
 			modules: [mod],
@@ -168,10 +171,6 @@
 				error = 'Укажите название проекта';
 				return;
 			}
-			if (isMono && !draft.rootName.trim()) {
-				error = 'Укажите имя корня монорепозитория';
-				return;
-			}
 		}
 		step = Math.min(TOTAL - 1, step + 1);
 	}
@@ -230,20 +229,26 @@
 			</div>
 		</UiCard>
 	{:else if step === 1}
-		<UiCard title="Название проекта">
-			<label class="field">
-				<span class="label">Название проекта</span>
-				<UiInput placeholder="Например: syntx-toolkit" bind:value={draft.name} />
-			</label>
+		<UiCard title="Название и описание" subtitle="Короткое описание показывается в шапке проекта и в карточке проекта">
+			<div class="block">
+				<label class="field">
+					<span class="label">Название проекта</span>
+					<UiInput placeholder="Например: syntx-toolkit" bind:value={draft.name} />
+				</label>
+				<label class="field">
+					<span class="label">Краткое описание</span>
+					<UiTextarea
+						rows={3}
+						placeholder="Одно предложение: что это за проект"
+						bind:value={draft.description}
+					/>
+				</label>
+			</div>
 		</UiCard>
 
 		{#if isMono}
-			<UiCard title="Монорепозиторий" subtitle="Имя корня и список подмодулей">
+			<UiCard title="Монорепозиторий" subtitle="Список приложений и пакетов — путь от корня репозитория">
 				<div class="block">
-					<label class="field">
-						<span class="label">Имя корня монорепозитория</span>
-						<UiInput placeholder="syntx-toolkit" bind:value={draft.rootName} />
-					</label>
 					<div class="list-block">
 						<span class="label">Структура подмодулей</span>
 						{#each draft.modules as module (module.id)}
@@ -255,7 +260,7 @@
 							</div>
 						{/each}
 						<UiButton variant="ghost" onclick={addModule}>
-							<UiIcon name="add" size={16} /> Добавить модуль
+							<UiIcon name="add" size={16} /> Добавить приложение
 						</UiButton>
 					</div>
 				</div>
@@ -627,7 +632,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--sp-3);
-		margin: 0 var(--sp-3) var(--sp-3);
+		margin: var(--sp-3) var(--sp-3) var(--sp-3);
 		padding: var(--sp-3);
 		background: var(--c-surface-2);
 		border-radius: var(--r-sm);

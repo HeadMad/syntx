@@ -25,6 +25,7 @@
 - `UiInput/` (`UiInput.svelte`) — Однострочное поле ввода с bindable value и обработчиками input/change
 - `UiMenu/` (`UiMenu.svelte`) — Кнопка-иконка с меню на нативном popover API (top layer, не обрезается
 - `UiSelect/` (`UiSelect.svelte`) — Селект со строковыми или объектными опциями и bindable value
+- `UiSheet/` (`UiSheet.svelte`) — bottom sheet на узких экранах / модальное окно на широких: затемнение
 - `UiTextarea/` (`UiTextarea.svelte`) — Многострочное поле ввода с bindable value и опциональным maxlength
 
 ## apps/pwa/src/lib/features/

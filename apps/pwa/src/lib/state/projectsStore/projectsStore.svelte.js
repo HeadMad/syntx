@@ -26,6 +26,7 @@ function normalizeProject(raw) {
 	return {
 		id: typeof raw.id === 'string' && raw.id ? raw.id : newId('prj'),
 		name: String(raw.name ?? '').trim() || 'Новый проект',
+		description: String(raw.description ?? '').trim(),
 		createdAt: Number(raw.createdAt) || now,
 		updatedAt: Number(raw.updatedAt) || now,
 		format: raw.format === 'mono' ? 'mono' : 'single',
@@ -118,10 +119,11 @@ class ProjectsStore {
 		const project = normalizeProject({
 			id: newId('prj'),
 			name: draft.name,
+			description: draft.description ?? '',
 			createdAt: now,
 			updatedAt: now,
 			format: draft.format,
-			rootName: draft.rootName,
+			rootName: draft.format === 'mono' ? draft.name : draft.rootName,
 			modules: draft.modules,
 			atomicArch: draft.atomicArch,
 			rules: draft.rules,
@@ -160,8 +162,9 @@ class ProjectsStore {
 		const updated = normalizeProject({
 			...current,
 			name: draft.name,
+			description: draft.description ?? '',
 			format: draft.format,
-			rootName: draft.rootName,
+			rootName: draft.format === 'mono' ? draft.name : draft.rootName,
 			modules: $state.snapshot(draft.modules),
 			atomicArch: draft.atomicArch,
 			rules: [...(draft.rules ?? [])],
@@ -246,6 +249,42 @@ class ProjectsStore {
 		if (!config) return '';
 		const origin = typeof location !== 'undefined' ? location.origin : '';
 		return buildShareUrl(`${origin}${base}/`, config);
+	}
+
+	/** Скачивает JSON-конфиг проекта файлом. */
+	exportFile(id, includePat = false) {
+		const config = this.exportConfig(id, includePat);
+		if (!config || typeof document === 'undefined') return false;
+		const slug = String(config.name || 'project')
+			.toLowerCase()
+			.replace(/[^a-z0-9а-яё]+/gi, '-')
+			.replace(/^-+|-+$/g, '') || 'project';
+		const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `${slug}.syntx.json`;
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+		this.flash('JSON-конфиг проекта скачан');
+		return true;
+	}
+
+	/** Импортирует проект из JSON-конфига (объект). */
+	importJson(raw) {
+		const source = raw && typeof raw === 'object' && raw.project ? raw.project : raw;
+		const project = normalizeProject(source);
+		if (!project) return null;
+		if (this.projects.some((item) => item.id === project.id)) project.id = newId('prj');
+		project.updatedAt = Date.now();
+		this.projects = [project, ...this.projects];
+		this.activeId = project.id;
+		this.#save();
+		writeJson(UI_KEY, { mode: this.mode, activeId: project.id });
+		this.flash(`Проект «${project.name}» загружен`);
+		return project;
 	}
 
 	/** Короткое уведомление. */

@@ -1,22 +1,21 @@
 # STATE
 
 ## Сделано
-- Тема: убран синий акцент — `--c-accent` нейтральный серый (светлая #57606a, тёмная #8b949e), логотип-плашка инвертирована (`--c-text` / `--c-bg`).
-- Список проектов: убрана кнопка «Открыть» (карточка кликабельна); на время мастера список скрывается.
-- Мастер: чекбокс GitHub — слева от заголовка карточки «Привязка репозитория» (UiCard получил слот `leading`); шаг «Технологии» удалён (5 шагов).
-- Шаг «Тип проекта и технологии»: архетипы — аккордеоном, под выбранным раскрывается панель без обводки (`--c-surface-2`) с чекбоксами технологий и строкой добавления; свои технологии хранятся в `module.customTechs` (снятие галочки не удаляет, справа иконка удаления).
-- Шапка: вместо SYNTAX показывается название проекта (логотип + название).
-- Промпты: «+» открывает экран нового промпта — тип (стартовый / системный общий / системный для модели), для модели — выбор ИИ и модели, роль (+своя), навыки (+свой), свободный текст; в списке таглайн «Системный для модели: …». Свои промпты хранят kind/vendor/modelId/roleId/skills/text; `composeCustom` собирает базу по типу + текст.
-- Протокол: в системные промпты (общий и для модели) добавлены блоки «Точки входа» и «Вторая память» (`entriesBlock`, `memoryBlock`).
-- Счётчик символов один (убран дубль `stats` в CopyCard), красный при перевале за 4000.
+- Акцент зелёный: `--c-accent` светлая #1f883d / тёмная #2ea043 (hover #1a7f37 / #3fb950); `color-scheme`, фон html = `--c-bg`, `overscroll-behavior: none`.
+- Убрана синяя полоса внизу на мобильных: manifest `theme_color` → #1f883d, `background_color` → #f6f8fa; meta theme-color обновляется из темы (app.html + themeStore).
+- Описание проекта: поле «Краткое описание» в мастере (шаг 1), хранится в `project.description`, показывается таглайном в шапке проекта; на карточке — полное описание.
+- Шапка проекта: клик по имени открывает `UiSheet` (новый ui-компонент): на широких — центрированное модальное окно, на узких — bottom sheet; внутри карточка проекта (иконка, имя, мета, описание) и действия: поделиться, редактировать, экспортировать JSON, удалить.
+- Монорепозиторий: на шаге 1 три карточки — «Название и описание», «Монорепозиторий» (список приложений), «Привязка репозитория»; поле «Имя корня» убрано, `rootName` = название проекта. Для одиночного — две карточки.
+- Аккордеон технологий: панель получила отступ сверху (`margin: var(--sp-3)`).
+- Экспорт/импорт: `projectsStore.exportFile(id)` (скачивание `<slug>.syntx.json`) и `importJson(raw)`; добавлено в меню списка проектов, в меню страницы проекта и в sheet. Кнопка «+» в шапке — popover «Новый проект» / «Загрузить проект» (выбор JSON → импорт и переход в проект).
 
 ## Изменённые файлы
-- apps/pwa/src/app.css, lib/ui/UiCard/UiCard.svelte, lib/ui/CopyCard/CopyCard.svelte
-- apps/pwa/src/lib/features/ProjectList/ProjectList.svelte, ProjectWizard/ProjectWizard.svelte, PromptGenerator/PromptGenerator.svelte
+- apps/pwa/src/app.css, app.html, static/manifest.webmanifest
+- apps/pwa/src/lib/ui/UiSheet/{UiSheet.svelte,index.js,UiSheet.schema.json} (новый)
+- apps/pwa/src/lib/state/{projectsStore,themeStore}
 - apps/pwa/src/lib/widgets/WorkspaceLayout/WorkspaceLayout.svelte
-- apps/pwa/src/lib/js/protocolAdapter/protocolAdapter.js, lib/state/projectsStore/projectsStore.svelte.js
-- apps/pwa/src/routes/+page.svelte
-- packages/protocol/compiler/buildPrompts.js
+- apps/pwa/src/lib/features/{ProjectWizard,ProjectList}, routes/+page.svelte
+- apps/pwa/src/lib/js/protocolAdapter/protocolAdapter.js
 
 ## Следующий шаг
-- Проверить деплой на GitHub Pages (жёсткая перезагрузка из-за service worker).
+- Проверить деплой на GitHub Pages.

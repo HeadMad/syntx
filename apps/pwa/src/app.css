@@ -1,5 +1,6 @@
 /* GitHub Design System palette */
 :root {
+	color-scheme: light;
 	--c-bg: #f6f8fa;
 	--c-surface: #ffffff;
 	--c-surface-2: #f1f3f5;
@@ -8,8 +9,8 @@
 	--c-border-subtle: #eaeef2;
 	--c-text: #24292f;
 	--c-muted: #57606a;
-	--c-accent: #57606a;
-	--c-accent-hover: #24292f;
+	--c-accent: #1f883d;
+	--c-accent-hover: #1a7f37;
 	--c-accent-text: #ffffff;
 	--c-code-bg: #f6f8fa;
 	--c-code-text: #24292f;
@@ -47,6 +48,7 @@
 }
 
 :root[data-theme='dark'] {
+	color-scheme: dark;
 	--c-bg: #0d1117;
 	--c-surface: #161b22;
 	--c-surface-2: #21262d;
@@ -55,8 +57,8 @@
 	--c-border-subtle: #21262d;
 	--c-text: #c9d1d9;
 	--c-muted: #8b949e;
-	--c-accent: #8b949e;
-	--c-accent-hover: #c9d1d9;
+	--c-accent: #2ea043;
+	--c-accent-hover: #3fb950;
 	--c-accent-text: #ffffff;
 	--c-code-bg: #0d1117;
 	--c-code-text: #c9d1d9;
@@ -74,6 +76,11 @@
 *::before,
 *::after {
 	box-sizing: border-box;
+}
+
+html {
+	background: var(--c-bg);
+	overscroll-behavior: none;
 }
 
 html,

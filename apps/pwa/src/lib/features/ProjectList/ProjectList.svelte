@@ -29,6 +29,10 @@
 		projectsStore.duplicate(project.id);
 	}
 
+	function exportJson(project) {
+		projectsStore.exportFile(project.id);
+	}
+
 	function remove(project) {
 		if (confirm(`Удалить проект «${project.name}»?`)) projectsStore.remove(project.id);
 	}
@@ -37,6 +41,7 @@
 		return [
 			{ id: 'share', label: 'Поделиться ссылкой', icon: 'share', onclick: () => share(project) },
 			{ id: 'copy', label: 'Дублировать', icon: 'content_copy', onclick: () => duplicate(project) },
+			{ id: 'export', label: 'Экспортировать JSON', icon: 'download', onclick: () => exportJson(project) },
 			{ id: 'del', label: 'Удалить', icon: 'delete', danger: true, onclick: () => remove(project) }
 		];
 	}

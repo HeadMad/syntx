@@ -1,0 +1,12 @@
+{
+	"name": "UiSheet",
+	"type": "component",
+	"svelteVersion": 5,
+	"description": "bottom sheet на узких экранах / модальное окно на широких: затемнение, заголовок, закрытие по фону и Escape",
+	"imports": ["UiButton", "UiIcon"],
+	"props": [
+		{ "name": "open", "type": "boolean", "bindable": true },
+		{ "name": "title", "type": "string" },
+		{ "name": "children", "type": "snippet" }
+	]
+}

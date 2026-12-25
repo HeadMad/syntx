@@ -165,6 +165,7 @@ export function resetStack(module, archetypeId) {
 export function defaultDraft() {
 	return {
 		name: '',
+		description: '',
 		format: 'single',
 		rootName: 'syntx-toolkit',
 		modules: [newModule('web-pwa')],

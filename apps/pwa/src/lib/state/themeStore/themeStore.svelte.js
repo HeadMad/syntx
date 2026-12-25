@@ -32,6 +32,8 @@ class ThemeStore {
 		try {
 			if (typeof document !== 'undefined') {
 				document.documentElement.dataset.theme = this.theme;
+				const meta = document.querySelector('meta[name="theme-color"]');
+				if (meta) meta.setAttribute('content', this.theme === 'dark' ? '#0d1117' : '#f6f8fa');
 			}
 		} catch {}
 	}
