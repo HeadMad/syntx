@@ -8,22 +8,31 @@ class ThemeStore {
 		if (this.ready) return;
 		let saved = 'light';
 		try {
-			saved = localStorage.getItem(THEME_KEY) || 'light';
+			saved = localStorage.getItem(THEME_KEY);
+			if (saved !== 'dark' && saved !== 'light') {
+				saved = typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+			}
 		} catch {
 			saved = 'light';
 		}
 		this.theme = saved;
-		try {
-			if (typeof document !== 'undefined') document.documentElement.dataset.theme = this.theme;
-		} catch {}
+		this.#apply();
 		this.ready = true;
 	}
 
 	toggle() {
 		this.theme = this.theme === 'dark' ? 'light' : 'dark';
+		this.#apply();
 		try {
-			if (typeof document !== 'undefined') document.documentElement.dataset.theme = this.theme;
 			localStorage.setItem(THEME_KEY, this.theme);
+		} catch {}
+	}
+
+	#apply() {
+		try {
+			if (typeof document !== 'undefined') {
+				document.documentElement.dataset.theme = this.theme;
+			}
 		} catch {}
 	}
 }

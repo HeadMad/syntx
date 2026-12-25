@@ -7,8 +7,13 @@
 
 	let { children } = $props();
 
+	// Безопасная инициализация сразу и при mount
+	try {
+		themeStore.init();
+	} catch {}
+
 	onMount(() => {
-		projectsStore.init();
+		try { projectsStore.init(); } catch (e) { console.error(e); }
 		try { customConfigsStore.init(); } catch (e) { console.error(e); }
 		try { themeStore.init(); } catch (e) { console.error(e); }
 	});
