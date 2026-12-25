@@ -209,6 +209,7 @@
 		gap: var(--sp-3);
 		flex-wrap: nowrap;
 		padding: var(--sp-3) var(--sp-5);
+		padding-top: calc(var(--sp-3) + env(safe-area-inset-top, 0px));
 		border-bottom: 1px solid var(--c-border);
 		background: var(--c-surface);
 		box-shadow: var(--shadow-sm);

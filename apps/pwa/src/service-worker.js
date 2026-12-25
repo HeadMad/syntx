@@ -40,6 +40,22 @@ self.addEventListener('fetch', (event) => {
 		return;
 	}
 
+	// Манифест всегда тянем из сети, иначе PWA застревает на старом theme_color
+	if (new URL(request.url).pathname.endsWith('manifest.webmanifest')) {
+		event.respondWith(
+			fetch(request)
+				.then((response) => {
+					if (response.ok) {
+						const copy = response.clone();
+						caches.open(CACHE).then((cache) => cache.put(request, copy));
+					}
+					return response;
+				})
+				.catch(() => caches.match(request))
+		);
+		return;
+	}
+
 	event.respondWith(
 		caches.match(request).then((hit) => {
 			if (hit) return hit;
