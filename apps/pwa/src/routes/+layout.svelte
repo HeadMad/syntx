@@ -9,8 +9,8 @@
 
 	onMount(() => {
 		projectsStore.init();
-		customConfigsStore.init();
-		themeStore.init();
+		try { customConfigsStore.init(); } catch (e) { console.error(e); }
+		try { themeStore.init(); } catch (e) { console.error(e); }
 	});
 </script>
 

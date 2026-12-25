@@ -6,6 +6,7 @@
 	let btn = $state(null);
 	let pop = $state(null);
 	let open = $state(false);
+	let lastClose = 0;
 
 	function position() {
 		if (!btn || !pop) return;
@@ -25,12 +26,13 @@
 		event?.stopPropagation();
 		if (!pop) return;
 		if (pop.matches(':popover-open')) pop.hidePopover();
-		else pop.showPopover();
+		else if (Date.now() - lastClose > 250) pop.showPopover();
 	}
 
 	function onToggle(event) {
 		open = event.newState === 'open';
 		if (open) requestAnimationFrame(position);
+		else lastClose = Date.now();
 	}
 </script>
 

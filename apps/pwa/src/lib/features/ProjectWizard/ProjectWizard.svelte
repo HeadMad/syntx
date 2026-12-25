@@ -837,10 +837,6 @@
 		color: var(--c-text);
 	}
 
-	.hint {
-		font-size: var(--fs-xs);
-		color: var(--c-muted);
-	}
 
 	.error-box {
 		display: flex;
