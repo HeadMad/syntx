@@ -1,0 +1,486 @@
+/**
+ * Фоновый движок расширения:
+ * — привязки проектов к страницам чата;
+ * — разбор команд из ответов нейросети;
+ * — бесконечный цикл: очередь задач, задержки, состояние агента.
+ */
+import { parseCommands, composeTaskText, DEFAULT_AGENT, MAX_LOG } from './commands.js';
+
+const STORE_DEFAULTS = { projects: [], bindings: {}, runs: {}, settings: { theme: 'light' } };
+const ALARM = 'syntx-pump';
+const TASK_REMINDER =
+	'В конце ответа добавь блок ```syntx``` с JSON-командой: `{"cmd":"next","task":"...","delay":15}` — или `{"cmd":"stop","reason":"..."}`, если работа завершена.';
+
+const timers = new Map();
+let chain = Promise.resolve();
+
+/** Последовательное выполнение операций: исключает гонки за storage. */
+function serial(task) {
+	const next = chain.then(task, task);
+	chain = next.then(
+		() => {},
+		() => {}
+	);
+	return next;
+}
+
+const read = () => chrome.storage.local.get(STORE_DEFAULTS);
+const write = (patch) => chrome.storage.local.set(patch);
+
+function clamp(value, min, max) {
+	const num = Number(value);
+	if (!Number.isFinite(num)) return min;
+	return Math.min(max, Math.max(min, num));
+}
+
+function truncate(text, max = 120) {
+	const value = String(text ?? '').replace(/\s+/g, ' ').trim();
+	return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+function newId(prefix) {
+	return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/** Нормализует адрес страницы: origin + путь без хэша и хвостового слеша. */
+export function normalizeUrl(url) {
+	try {
+		const parsed = new URL(url);
+		const path = parsed.pathname.replace(/\/+$/, '');
+		return `${parsed.origin}${path || '/'}`;
+	} catch {
+		return '';
+	}
+}
+
+/** Страница привязки подходит к адресу вкладки. */
+export function urlMatches(bindingUrl, pageUrl) {
+	const bound = normalizeUrl(bindingUrl);
+	const page = normalizeUrl(pageUrl);
+	if (!bound || !page) return false;
+	if (bound === page) return true;
+	if (page.startsWith(`${bound}/`)) return true;
+	if (bound.endsWith('/') && page.startsWith(bound)) return true;
+	return false;
+}
+
+function normalizeAgent(raw = {}) {
+	const state = raw.state && typeof raw.state === 'object' && !Array.isArray(raw.state) ? raw.state : {};
+	return {
+		autoContinue: raw.autoContinue ?? DEFAULT_AGENT.autoContinue,
+		minDelay: clamp(raw.minDelay ?? DEFAULT_AGENT.minDelay, 0, 3600),
+		maxIterations: clamp(raw.maxIterations ?? DEFAULT_AGENT.maxIterations, 1, 10000),
+		continuation: String(raw.continuation ?? DEFAULT_AGENT.continuation),
+		systemPrompt: String(raw.systemPrompt ?? ''),
+		state
+	};
+}
+
+function normalizeProject(raw) {
+	if (!raw || typeof raw !== 'object') return null;
+	const source = raw.project && typeof raw.project === 'object' ? raw.project : raw;
+	return {
+		id: String(source.id || newId('prj')),
+		name: String(source.name ?? '').trim() || 'Новый проект',
+		description: String(source.description ?? '').trim(),
+		format: source.format === 'mono' ? 'mono' : 'single',
+		modules: Array.isArray(source.modules) ? source.modules : [],
+		createdAt: Number(source.createdAt) || Date.now(),
+		updatedAt: Number(source.updatedAt) || Date.now(),
+		agent: normalizeAgent(source.agent)
+	};
+}
+
+function normalizeBinding(raw) {
+	if (!raw || typeof raw !== 'object') return null;
+	const url = normalizeUrl(raw.url);
+	if (!url) return null;
+	const selectors = raw.selectors && typeof raw.selectors === 'object' ? raw.selectors : {};
+	return {
+		id: String(raw.id || newId('bind')),
+		url,
+		title: String(raw.title ?? ''),
+		selectors: {
+			input: String(selectors.input ?? ''),
+			send: String(selectors.send ?? ''),
+			message: String(selectors.message ?? '')
+		},
+		createdAt: Number(raw.createdAt) || Date.now(),
+		lastSeenAt: Number(raw.lastSeenAt) || 0
+	};
+}
+
+function normalizeRun(raw = {}) {
+	return {
+		status: ['running', 'paused'].includes(raw.status) ? raw.status : 'idle',
+		bindingId: raw.bindingId ?? null,
+		iteration: Number(raw.iteration) || 0,
+		queue: Array.isArray(raw.queue) ? raw.queue.filter((item) => item?.task) : [],
+		nextAt: Number(raw.nextAt) || 0,
+		lastHash: String(raw.lastHash ?? ''),
+		log: Array.isArray(raw.log) ? raw.log.slice(-MAX_LOG) : [],
+		updatedAt: Number(raw.updatedAt) || 0
+	};
+}
+
+function addLog(run, kind, text) {
+	run.log = [...(run.log ?? []), { ts: Date.now(), kind, text }].slice(-MAX_LOG);
+	run.updatedAt = Date.now();
+}
+
+/** Ищет проект и привязку, подходящую к адресу страницы. */
+function resolveBinding(state, url, projectId = '') {
+	const projects = state.projects ?? [];
+	const bindings = state.bindings ?? {};
+	let best = null;
+	for (const project of projects) {
+		if (projectId && project.id !== projectId) continue;
+		for (const binding of bindings[project.id] ?? []) {
+			if (!urlMatches(binding.url, url)) continue;
+			if (!best || binding.url.length > best.binding.url.length) best = { project, binding };
+		}
+	}
+	return best;
+}
+
+/** Отправляет текст в поле ввода привязанной страницы. */
+async function sendTextToBinding(projectId, binding, text) {
+	const tabs = await chrome.tabs.query({});
+	const matches = tabs.filter((tab) => tab.url && urlMatches(binding.url, tab.url));
+	const ordered = matches.sort((a, b) => Number(b.active) - Number(a.active));
+	const lastError = ordered.length ? 'Поле ввода не найдено на странице' : 'Привязанная страница не открыта';
+	for (const tab of ordered) {
+		try {
+			const response = await chrome.tabs.sendMessage(tab.id, { type: 'content:send', text });
+			if (response?.ok) return { ok: true, tabId: tab.id };
+		} catch {
+			/* вкладка без content script — пробуем следующую */
+		}
+	}
+	return { ok: false, error: lastError };
+}
+
+function logAndSaveRun(runs, projectId, run) {
+	runs[projectId] = run;
+	return write({ runs });
+}
+
+/** Планирует следующий запуск pump. */
+function schedule(projectId, delayMs) {
+	const wait = Math.max(0, delayMs);
+	const prev = timers.get(projectId);
+	if (prev) clearTimeout(prev);
+	if (wait <= 60000) {
+		const timer = setTimeout(() => {
+			timers.delete(projectId);
+			serial(() => pump(projectId)).catch(() => {});
+		}, wait);
+		timers.set(projectId, timer);
+	}
+	chrome.alarms.create(ALARM, { when: Date.now() + Math.max(30000, wait) });
+}
+
+/** Отправляет следующую задачу из очереди, если пришло время. */
+async function pump(projectId) {
+	const state = await read();
+	const project = state.projects.find((item) => item.id === projectId);
+	if (!project) return;
+	const runs = { ...state.runs };
+	const run = normalizeRun(runs[projectId]);
+	runs[projectId] = run;
+	if (run.status !== 'running') return;
+
+	const agent = normalizeAgent(project.agent);
+	if (!run.queue.length) return;
+	const now = Date.now();
+	if (run.nextAt && run.nextAt > now) {
+		schedule(projectId, run.nextAt - now);
+		return;
+	}
+	if (run.iteration >= agent.maxIterations) {
+		run.status = 'idle';
+		addLog(run, 'stop', `Достигнут лимит шагов (${agent.maxIterations})`);
+		await logAndSaveRun(runs, projectId, run);
+		return;
+	}
+
+	const item = run.queue[0];
+	const binding =
+		(state.bindings[projectId] ?? []).find((entry) => entry.id === run.bindingId) ??
+		(state.bindings[projectId] ?? [])[0];
+	if (!binding) {
+		run.status = 'paused';
+		addLog(run, 'error', 'Нет привязки к странице — привяжите страницу чата');
+		await logAndSaveRun(runs, projectId, run);
+		return;
+	}
+
+	const text = composeTaskText({
+		task: item.task,
+		iteration: run.iteration + 1,
+		state: agent.state,
+		reminder: TASK_REMINDER
+	});
+	const result = await sendTextToBinding(projectId, binding, text);
+	if (!result.ok) {
+		run.status = 'paused';
+		addLog(run, 'error', `Не удалось отправить задачу: ${result.error}`);
+		await logAndSaveRun(runs, projectId, run);
+		return;
+	}
+	run.queue = run.queue.slice(1);
+	run.iteration += 1;
+	run.bindingId = binding.id;
+	run.nextAt = 0;
+	addLog(run, 'send', `Шаг ${run.iteration}: ${truncate(item.task, 100)}`);
+	await logAndSaveRun(runs, projectId, run);
+}
+
+/** Обрабатывает ответ нейросети: разбирает команды и двигает цикл. */
+async function handleAssistant(sender, message) {
+	const url = message.url || sender.tab?.url || '';
+	const state = await read();
+	const found = resolveBinding(state, url, message.projectId ?? '');
+	if (!found) return { ok: true, skipped: 'no-binding' };
+	const { project } = found;
+	const runs = { ...state.runs };
+	const run = normalizeRun(runs[project.id]);
+	runs[project.id] = run;
+	const text = String(message.text ?? '');
+	const hash = `${text.length}:${text.slice(-64)}:${text.slice(0, 32)}`;
+	if (run.lastHash === hash) return;
+	run.lastHash = hash;
+	if (run.status !== 'running') {
+		await logAndSaveRun(runs, project.id, run);
+		return { ok: true, skipped: 'not-running' };
+	}
+
+	const agent = normalizeAgent(project.agent);
+	const { commands, errors } = parseCommands(message.text);
+	for (const error of errors.slice(0, 3)) addLog(run, 'error', error);
+
+	let stopped = false;
+	let queued = 0;
+	let stateChanged = false;
+	for (const command of commands) {
+		if (command.cmd === 'next' && command.task) {
+			run.queue = [...run.queue, { task: command.task, delaySec: clamp(command.delay ?? agent.minDelay, 0, 3600) }];
+			queued += 1;
+			addLog(run, 'cmd', `next: ${truncate(command.task, 90)}`);
+		} else if (command.cmd === 'queue' && Array.isArray(command.tasks)) {
+			for (const task of command.tasks) {
+				run.queue = [...run.queue, { task, delaySec: clamp(command.delay ?? agent.minDelay, 0, 3600) }];
+				queued += 1;
+			}
+			addLog(run, 'cmd', `queue: ${command.tasks.length} задач`);
+		} else if (command.cmd === 'wait') {
+			run.nextAt = Date.now() + clamp(command.sec, 0, 86400) * 1000;
+			addLog(run, 'cmd', `wait: ${command.sec} с`);
+		} else if (command.cmd === 'set' && command.key) {
+			agent.state[command.key] = String(command.value ?? '');
+			stateChanged = true;
+			addLog(run, 'cmd', `set: ${command.key}=${truncate(command.value, 60)}`);
+		} else if (command.cmd === 'notify') {
+			addLog(run, 'cmd', `notify: ${truncate(command.text, 90)}`);
+			try {
+				chrome.notifications.create(newId('note'), {
+					type: 'basic',
+					iconUrl: 'icons/icon-128.png',
+					title: `Syntx · ${project.name}`,
+					message: String(command.text ?? 'Сообщение агента')
+				});
+			} catch {
+				/* уведомления недоступны */
+			}
+		} else if (command.cmd === 'open' && command.url) {
+			addLog(run, 'cmd', `open: ${truncate(command.url, 90)}`);
+			if (sender.tab?.id) await chrome.tabs.update(sender.tab.id, { url: command.url }).catch(() => {});
+		} else if (command.cmd === 'stop') {
+			stopped = true;
+			run.status = 'idle';
+			run.queue = [];
+			run.nextAt = 0;
+			addLog(run, 'stop', command.reason ? `stop: ${truncate(command.reason, 100)}` : 'stop');
+		} else if (command.cmd) {
+			addLog(run, 'error', `Неизвестная команда: ${command.cmd}`);
+		}
+	}
+
+	if (stopped) {
+		await logAndSaveRun(runs, project.id, run);
+		return;
+	}
+
+	if (!queued && agent.autoContinue) {
+		const delaySec = agent.minDelay;
+		run.queue = [...run.queue, { task: agent.continuation, delaySec }];
+		addLog(run, 'auto', `Продолжение по умолчанию через ${delaySec} с`);
+	}
+
+	if (run.queue.length) {
+		const first = run.queue[0];
+		const delay = clamp(first.delaySec ?? agent.minDelay, 0, 3600) * 1000;
+		run.nextAt = Date.now() + delay;
+	}
+
+	await logAndSaveRun(runs, project.id, run);
+	if (stateChanged) {
+		const projects = state.projects.map((item) =>
+			item.id === project.id ? { ...item, agent: { ...normalizeAgent(item.agent), state: agent.state } } : item
+		);
+		await write({ projects });
+	}
+	if (run.status === 'running') await pump(project.id);
+	return { ok: true };
+}
+
+/** Запускает цикл: ставит первую задачу и отправляет её сразу. */
+async function startRun(projectId, firstTask = '') {
+	const state = await read();
+	const project = state.projects.find((item) => item.id === projectId);
+	if (!project) return { ok: false, error: 'Проект не найден' };
+	const bindings = state.bindings[projectId] ?? [];
+	if (!bindings.length) return { ok: false, error: 'Сначала привяжите страницу чата' };
+	const agent = normalizeAgent(project.agent);
+	const runs = { ...state.runs };
+	const run = normalizeRun(runs[projectId]);
+	runs[projectId] = run;
+	const fresh = run.status === 'idle';
+	run.status = 'running';
+	run.bindingId = run.bindingId && bindings.some((b) => b.id === run.bindingId) ? run.bindingId : bindings[0].id;
+	const task = String(firstTask ?? '').trim() || agent.continuation;
+	if (fresh) {
+		run.iteration = 0;
+		run.queue = [];
+		run.lastHash = '';
+	}
+	if (!run.queue.length) {
+		run.queue = [{ task, delaySec: 0 }];
+		addLog(run, 'cmd', `Старт: ${truncate(task, 90)}`);
+	}
+	run.nextAt = Date.now();
+	await logAndSaveRun(runs, projectId, run);
+	await pump(projectId);
+	return { ok: true };
+}
+
+async function pauseRun(projectId) {
+	const state = await read();
+	const runs = { ...state.runs };
+	const run = normalizeRun(runs[projectId]);
+	if (run.status === 'running') {
+		run.status = 'paused';
+		addLog(run, 'info', 'Пауза');
+	}
+	await logAndSaveRun(runs, projectId, run);
+	return { ok: true };
+}
+
+async function resumeRun(projectId) {
+	const state = await read();
+	const runs = { ...state.runs };
+	const run = normalizeRun(runs[projectId]);
+	run.status = 'running';
+	run.nextAt = Date.now();
+	addLog(run, 'info', 'Продолжение');
+	await logAndSaveRun(runs, projectId, run);
+	await pump(projectId);
+	return { ok: true };
+}
+
+async function stopRun(projectId) {
+	const state = await read();
+	const runs = { ...state.runs };
+	const run = normalizeRun(runs[projectId]);
+	run.status = 'idle';
+	run.queue = [];
+	run.nextAt = 0;
+	addLog(run, 'stop', 'Остановлено пользователем');
+	await logAndSaveRun(runs, projectId, run);
+	return { ok: true };
+}
+
+/** Отправляет произвольный текст (например системный промпт) в привязанную страницу. */
+async function sendManual(projectId, text) {
+	const state = await read();
+	const bindings = state.bindings[projectId] ?? [];
+	const runs = { ...state.runs };
+	const run = normalizeRun(runs[projectId]);
+	const binding = bindings.find((item) => item.id === run.bindingId) ?? bindings[0];
+	if (!binding) return { ok: false, error: 'Нет привязки к странице' };
+	const result = await sendTextToBinding(projectId, binding, text);
+	if (result.ok) {
+		addLog(run, 'send', `Отправлено вручную: ${truncate(text, 80)}`);
+		await logAndSaveRun(runs, projectId, run);
+	}
+	return result;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+	const handle = async () => {
+		if (message?.type === 'content:hello') {
+			const state = await read();
+			const found = resolveBinding(state, message.url, '');
+			if (!found) return { binding: null, project: null };
+			const bindings = state.bindings[found.project.id] ?? [];
+			const updated = bindings.map((binding) =>
+				binding.id === found.binding.id ? { ...binding, title: message.title || binding.title, lastSeenAt: Date.now() } : binding
+			);
+			await write({ bindings: { ...state.bindings, [found.project.id]: updated } });
+			return {
+				projectId: found.project.id,
+				project: { id: found.project.id, name: found.project.name },
+				binding: found.binding
+			};
+		}
+		if (message?.type === 'content:assistant') {
+			return handleAssistant(sender, message);
+		}
+		if (message?.type === 'ui:action') {
+			const { action, projectId } = message;
+			if (action === 'run:start') return startRun(projectId, message.task);
+			if (action === 'run:pause') return pauseRun(projectId);
+			if (action === 'run:resume') return resumeRun(projectId);
+			if (action === 'run:stop') return stopRun(projectId);
+			if (action === 'task:send') return sendManual(projectId, String(message.text ?? ''));
+			if (action === 'binding:test') {
+				const state = await read();
+				const binding = (state.bindings[projectId] ?? []).find((item) => item.id === message.bindingId);
+				if (!binding) return { ok: false, error: 'Привязка не найдена' };
+				const tabs = await chrome.tabs.query({});
+				const tab = tabs.find((item) => item.url && urlMatches(binding.url, item.url));
+				if (!tab) return { ok: false, error: 'Страница не открыта' };
+				try {
+					const response = await chrome.tabs.sendMessage(tab.id, { type: 'content:ping' });
+					return { ok: Boolean(response?.ok), detail: response };
+				} catch {
+					return { ok: false, error: 'Content script не отвечает — обновите страницу' };
+				}
+			}
+			return { ok: false, error: 'Неизвестное действие' };
+		}
+		return { ok: false };
+	};
+	Promise.resolve()
+		.then(() => serial(handle))
+		.then((result) => sendResponse(result))
+		.catch((error) => sendResponse({ ok: false, error: String(error?.message ?? error) }));
+	return true;
+});
+
+function pumpAll() {
+	return serial(async () => {
+		const state = await read();
+		for (const projectId of Object.keys(state.runs ?? {})) await pump(projectId);
+	}).catch(() => {});
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+	if (alarm.name !== ALARM) return;
+	pumpAll();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+	pumpAll();
+});
+

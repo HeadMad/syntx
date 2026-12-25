@@ -1,3 +1,5 @@
+import { buildCommandsBlock } from './buildCommands.js';
+
 /**
  * Компилятор промптов Syntx AI Toolkit.
  * Чистые функции: конфиги приходят снаружи (объекты), внутри — только строки.
@@ -141,6 +143,7 @@ export function buildStartPrompt({ project, scenario, task, entry, skills, rules
 	if (String(entry ?? '').trim()) parts.push(`## Точка входа\n\n\`${entry.trim()}\``);
 	if (rules?.length) parts.push(`## Правила\n\n${rulesLines(rules)}`);
 	if (skills?.length) parts.push(`## Навыки\n\n${skillLines(skills)}`);
+	parts.push(buildCommandsBlock());
 	if (project.memory) {
 		parts.push('## Старт работы\n\n1. Прочитай `.ai/STATE.md` и `.ai/MAP.md`.\n2. Сверься с `.ai/MAP.md`, открой только нужные модули.\n3. Сделай шаг, проверь сборкой, обнови `.ai/STATE.md`.');
 	}
@@ -163,6 +166,7 @@ export function buildSystemCommon({ project, skills, rules, archetypes }) {
 	if (github) parts.push(github);
 	parts.push(bansBlock(project));
 	parts.push('## Завершение задачи\n\n- Проверь `git status`, обнови `.ai/STATE.md`, сделай коммит и пуш.\n- Отчёт: что сделано, изменённые файлы, хеш коммита, следующий шаг.');
+	parts.push(buildCommandsBlock());
 	return parts.join('\n\n');
 }
 

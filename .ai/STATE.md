@@ -1,23 +1,21 @@
 # STATE
 
 ## Сделано (последний шаг)
-- Нижняя системная полоса всё ещё синяя (#2f6feb из самого первого манифеста): цвет берётся из `theme_color` WebAPK и обновляется только при перечитывании манифеста. Ссылка на манифест версионирована: `<link rel="manifest" href=".../manifest.webmanifest?v=3">` — браузер обязан перечитать манифест мимо кэша. `theme_color` = `#f6f8fa` (фон страницы), `meta theme-color` = `#ffffff/#161b22` (фон шапки).
-
-## Предыдущий шаг
-- Системные полосы (PWA standalone, Android). Причина синего низа: `manifest.webmanifest` кэшировался service-worker'ом (cache-first) и WebAPK держал старый `theme_color`.
-- `meta theme-color` = цвет топбара: `#ffffff` (светлая) / `#161b22` (тёмная) — в `app.html` (дефолт + inline-скрипт) и `themeStore.#apply()`. Полоса над топбаром теперь цвета топбара.
-- `manifest.webmanifest`: `theme_color` = `#f6f8fa` (фон страницы, цвет нижней полосы), `background_color` = `#f6f8fa`; добавлены `id: "./"` и `display_override` (форсирует обновление WebAPK).
-- `service-worker.js`: `manifest.webmanifest` — network-first с фолбэком в кэш (раньше был cache-first и залипал).
-- `app.css`: `body { padding-bottom: env(safe-area-inset-bottom) }` — под жестовой полосой фон страницы.
-- `WorkspaceLayout.svelte`: `.top { padding-top: calc(var(--sp-3) + env(safe-area-inset-top)) }` — шапка продолжается под статус-бар своим фоном.
+- Браузерное расширение `apps/extension` (MV3, без сборки, общие токены темы с PWA):
+  - `src/background.js` — движок: привязки, разбор команд, очередь задач, задержки, состояние агента, сериализация операций (serial), pump по таймеру и chrome.alarms.
+  - `src/commands.js` — протокол команд: `parseCommands` (блоки ```syntx``` и `[[syntx:…]]`), `composeTaskText`, настройки агента по умолчанию.
+  - `src/content.js` — content script: поле ввода/кнопка отправки (свои селекторы или автоопределение), MutationObserver по ответам, бейдж «Syntx · проект», игнор текста задач пользователя (нужен JSON-payload в блоке syntx).
+  - `src/app/*` — интерфейс: список проектов, страница проекта, привязки к страницам (несколько на проект), пульт агента, журнал, темы.
+  - Несколько привязок к страницам; у каждой — свои селекторы (input/send/message) и статус.
+  - Цикл: Старт → задача → ответ модели → команды → следующая задача; `next/queue/wait/set/open/notify/stop`; авто-продолжение при отсутствии команд; лимит шагов; пауза/стоп.
+- Протокол в `packages/protocol`: `configs/commands.config.json` + `compiler/buildCommands.js` (`buildCommandsBlock`, `buildTaskReminder`), блок команд добавлен в стартовый и системный общий промпты PWA.
+- Проверено в Chromium (Playwright, расширение загружено): создание проекта, привязка двух страниц, бейдж, автоцикл 6 шагов, стоп/рестарт, парсер всех команд.
 
 ## Изменённые файлы
-- apps/pwa/src/app.html, app.css
-- apps/pwa/src/lib/state/themeStore/themeStore.svelte.js
-- apps/pwa/src/lib/widgets/WorkspaceLayout/WorkspaceLayout.svelte
-- apps/pwa/src/service-worker.js
-- apps/pwa/static/manifest.webmanifest
-- .ai/STATE.md
+- packages/protocol/{configs/commands.config.json, compiler/buildCommands.js, compiler/buildPrompts.js, index.js}
+- apps/extension/{manifest.json, package.json, README.md, icons/*, src/background.js, src/content.js, src/commands.js, src/app/{index.html,app.css,app.js}}
+- PROJECT.md, .ai/STATE.md
 
 ## Следующий шаг
-- На телефоне: переоткрыть PWA (WebAPK подтянет новый манифест при следующем запуске; при упорстве — переустановить).
+- Загрузить расширение в Chrome (chrome://extensions → «Загрузить распакованное» → apps/extension), привязать страницу чата Syntx, «Старт».
+- При необходимости: селекторы конкретной вёрстки чата в карточке привязки; вкладка/панель управления на других страницах.

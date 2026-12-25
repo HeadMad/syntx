@@ -3,5 +3,8 @@
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
-	"description": "Syntx AI Toolkit — браузерное расширение (этап отложен, заглушка workspace)"
+	"description": "Syntx AI Toolkit — браузерное расширение: проекты, привязка к страницам чата, бесконечный цикл агента по командам syntx",
+	"scripts": {
+		"check": "node --check src/background.js && node --check src/content.js && node --check src/commands.js && node --check src/app/app.js"
+	}
 }
