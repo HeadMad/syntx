@@ -53,9 +53,6 @@
 				<span class="meta">{projectSummary(project)} · Изменён {fmt(project.updatedAt)}</span>
 			</div>
 			<div class="actions" onclick={(e) => e.stopPropagation()}>
-				<UiButton variant="primary" onclick={() => open(project.id)}>
-					Открыть
-				</UiButton>
 				<UiMenu items={menuItems(project)} title="Действия" />
 			</div>
 		</div>

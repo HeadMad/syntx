@@ -40,7 +40,11 @@
 			name: p.name ?? '',
 			format: p.format ?? 'single',
 			rootName: p.rootName ?? 'syntx-toolkit',
-			modules: (p.modules ?? []).map((module) => ({ ...module, stack: [...(module.stack ?? [])] })),
+			modules: (p.modules ?? []).map((module) => ({
+				...module,
+				stack: [...(module.stack ?? [])],
+				customTechs: [...(module.customTechs ?? [])]
+			})),
 			atomicArch: p.atomicArch ?? true,
 			rules: [...(p.rules ?? [])],
 			memory: p.memory ?? true,
@@ -123,8 +127,15 @@
 	function addCustomTech(module) {
 		const tech = (module.customTech ?? '').trim();
 		if (!tech) return;
+		module.customTechs = [...new Set([...(module.customTechs ?? []), tech])];
 		if (!module.stack.includes(tech)) module.stack = [...module.stack, tech];
 		module.customTech = '';
+		stackCache[module.archetypeId] = [...module.stack];
+	}
+
+	function removeCustomTech(module, tech) {
+		module.customTechs = (module.customTechs ?? []).filter((item) => item !== tech);
+		module.stack = module.stack.filter((item) => item !== tech);
 		stackCache[module.archetypeId] = [...module.stack];
 	}
 
@@ -145,8 +156,9 @@
 	function techOptions(module) {
 		const archetype = ARCHETYPES.find((item) => item.id === module.archetypeId);
 		const base = archetype?.stack ?? [];
-		const extra = (module.stack ?? []).filter((tech) => !base.includes(tech));
-		return [...base, ...extra];
+		const custom = module.customTechs ?? [];
+		const extra = (module.stack ?? []).filter((tech) => !base.includes(tech) && !custom.includes(tech));
+		return [...base, ...custom, ...extra];
 	}
 
 	function next() {
@@ -251,12 +263,11 @@
 		{/if}
 
 		<UiCard title="Привязка репозитория" subtitle="GitHub-репозиторий, в который агент пушит изменения">
-			<div class="block">
-				<label class="check-row">
-					<input type="checkbox" bind:checked={draft.github} />
-					<span>Работа через GitHub — агент клонирует репозиторий и пушит изменения</span>
-				</label>
+			{#snippet leading()}
+				<input type="checkbox" bind:checked={draft.github} title="Работа через GitHub" />
+			{/snippet}
 
+			<div class="block">
 				{#if draft.github}
 					<label class="field">
 						<span class="label">URL репозитория</span>
@@ -284,50 +295,60 @@
 		{#each modulesList as module (module.id)}
 			<UiCard
 				title={isMono ? module.path || 'Модуль' : 'Тип проекта'}
-				subtitle="Выберите один тип проекта из списка"
+				subtitle="Выберите один тип проекта — раскроются его технологии"
 			>
-				<div class="option-list">
+				<div class="acc">
 					{#each ARCHETYPES as archetype (archetype.id)}
-						<button
-							type="button"
-							class={module.archetypeId === archetype.id ? 'option-row active' : 'option-row'}
-							onclick={() => pickArchetype(module, archetype.id)}
-						>
-							<span class="radio"><span class="bullet"></span></span>
-							<span class="option-title">{archetype.title}</span>
-							<UiIcon name={archetypeIcon(archetype.id)} size={18} />
-						</button>
+						<div class={module.archetypeId === archetype.id ? 'acc-item open' : 'acc-item'}>
+							<button
+								type="button"
+								class={module.archetypeId === archetype.id ? 'acc-head active' : 'acc-head'}
+								onclick={() => pickArchetype(module, archetype.id)}
+								aria-expanded={module.archetypeId === archetype.id}
+							>
+								<span class="radio"><span class="bullet"></span></span>
+								<span class="option-title">{archetype.title}</span>
+								<UiIcon name={archetypeIcon(archetype.id)} size={18} />
+								<UiIcon name={module.archetypeId === archetype.id ? 'expand_less' : 'expand_more'} size={18} />
+							</button>
+
+							{#if module.archetypeId === archetype.id}
+								<div class="acc-body">
+									<div class="tech-list">
+										{#each techOptions(module) as tech (tech)}
+											<div class="tech-row">
+												<label class="tech-check">
+													<input
+														type="checkbox"
+														checked={module.stack.includes(tech)}
+														onchange={() => toggleTech(module, tech)}
+													/>
+													<span>{tech}</span>
+												</label>
+												{#if (module.customTechs ?? []).includes(tech)}
+													<UiButton
+														variant="icon-plain"
+														title="Удалить технологию"
+														onclick={() => removeCustomTech(module, tech)}
+													>
+														<UiIcon name="delete" size={16} />
+													</UiButton>
+												{/if}
+											</div>
+										{/each}
+									</div>
+									<div class="add-tech">
+										<UiInput placeholder="Своя технология…" bind:value={module.customTech} />
+										<UiButton onclick={() => addCustomTech(module)}>Добавить</UiButton>
+									</div>
+								</div>
+							{/if}
+						</div>
 					{/each}
 				</div>
 			</UiCard>
 		{/each}
 	{:else if step === 3}
-		{#each modulesList as module (module.id)}
-			<UiCard
-				title={isMono ? module.path || 'Модуль' : 'Технологии'}
-				subtitle="Отметьте технологии, которые использует проект"
-			>
-				<div class="block">
-					<div class="option-list">
-						{#each techOptions(module) as tech (tech)}
-							<label class="option-row check">
-								<input
-									type="checkbox"
-									checked={module.stack.includes(tech)}
-									onchange={() => toggleTech(module, tech)}
-								/>
-								<span class="option-title">{tech}</span>
-							</label>
-						{/each}
-					</div>
-					<div class="add-tech">
-						<UiInput placeholder="Своя технология…" bind:value={module.customTech} />
-						<UiButton onclick={() => addCustomTech(module)}>Добавить</UiButton>
-					</div>
-				</div>
-			</UiCard>
-		{/each}
-	{:else if step === 4}
 		<UiCard title="Архитектура" subtitle="Пакеты правил и структура слоёв проекта">
 			<label class="check-row">
 				<input type="checkbox" bind:checked={draft.atomicArch} />
@@ -556,6 +577,85 @@
 	}
 
 	.check-row input {
+		width: 16px;
+		height: 16px;
+		accent-color: var(--c-accent);
+		flex: none;
+	}
+
+	.acc {
+		display: flex;
+		flex-direction: column;
+		border: 1px solid var(--c-border);
+		border-radius: var(--r-md);
+		background: var(--c-surface);
+		overflow: hidden;
+	}
+
+	.acc-item {
+		border-bottom: 1px solid var(--c-border-subtle);
+	}
+
+	.acc-item:last-child {
+		border-bottom: none;
+	}
+
+	.acc-head {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-3);
+		width: 100%;
+		padding: var(--sp-3) var(--sp-4);
+		border: none;
+		background: transparent;
+		text-align: left;
+		cursor: pointer;
+		color: var(--c-text);
+		font-size: var(--fs-sm);
+	}
+
+	.acc-head:hover {
+		background: var(--c-surface-2);
+	}
+
+	.acc-head.active {
+		font-weight: 600;
+		color: var(--c-text);
+	}
+
+	.acc-body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--sp-3);
+		margin: 0 var(--sp-3) var(--sp-3);
+		padding: var(--sp-3);
+		background: var(--c-surface-2);
+		border-radius: var(--r-sm);
+	}
+
+	.tech-list {
+		display: flex;
+		flex-direction: column;
+		gap: var(--sp-2);
+	}
+
+	.tech-row {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-2);
+	}
+
+	.tech-check {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-2);
+		flex: 1;
+		min-width: 0;
+		font-size: var(--fs-sm);
+		cursor: pointer;
+	}
+
+	.tech-check input {
 		width: 16px;
 		height: 16px;
 		accent-color: var(--c-accent);

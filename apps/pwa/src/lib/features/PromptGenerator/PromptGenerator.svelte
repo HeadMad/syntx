@@ -16,21 +16,28 @@
 	import {
 		SCENARIO_LIST,
 		MODELS,
+		VENDORS,
 		RULES,
 		allRoles,
 		allSkills,
+		modelsByVendor,
+		modelById,
 		composeStart,
 		composeCommon,
 		composeModel,
+		composeCustom,
 		composeReauth,
 		limitInfo,
 		syntxHint
 	} from '$lib/js/protocolAdapter/index.js';
 
+	const KINDS = [
+		{ value: 'start', label: 'Стартовый' },
+		{ value: 'common', label: 'Системный (общий)' },
+		{ value: 'model', label: 'Системный для модели' }
+	];
+
 	let selected = $state(null);
-	let adding = $state(false);
-	let newTitle = $state('');
-	let newText = $state('');
 	let showRoleForm = $state(false);
 	let newRoleTitle = $state('');
 	let newRoleDirective = $state('');
@@ -39,10 +46,16 @@
 	let newSkillDesc = $state('');
 	let newSkillTrigger = $state('');
 
+	let newDraft = $state(emptyDraft());
+
 	const project = $derived(projectsStore.active);
 	const prompts = $derived(project?.prompts ?? {});
 	const customPrompts = $derived(prompts.custom ?? []);
 	const reauthSnippet = $derived(project ? composeReauth(project) : '');
+
+	function emptyDraft() {
+		return { title: '', kind: 'start', vendor: VENDORS[0], modelId: modelsByVendor(VENDORS[0])[0]?.id ?? '', roleId: 'coder', skills: [], text: '' };
+	}
 
 	const items = $derived([
 		{
@@ -54,13 +67,13 @@
 		{
 			id: 'common',
 			title: 'Системный (Общий)',
-			desc: 'Автосборка: стек, слои, .ai/, токен и запреты',
+			desc: 'Автосборка: стек, слои, точки входа, .ai/, токен и запреты',
 			icon: 'settings'
 		},
 		{
 			id: 'model',
 			title: 'Системный (Для модели)',
-			desc: 'Модель, роль и активные навыки',
+			desc: `Для модели: ${modelById(prompts.modelId)?.name ?? '—'}`,
 			icon: 'smart_toy'
 		},
 		...(project?.github?.enabled
@@ -76,12 +89,17 @@
 		...customPrompts.map((item) => ({
 			id: item.id,
 			title: item.title,
-			desc: 'Свой промпт',
+			desc:
+				item.kind === 'model'
+					? `Системный для модели: ${modelById(item.modelId ?? prompts.modelId)?.name ?? '—'}`
+					: item.kind === 'common'
+						? 'Системный (общий)'
+						: 'Стартовый промпт',
 			icon: 'notes'
 		}))
 	]);
 
-	const current = $derived(items.find((item) => item.id === selected) ?? null);
+	const current = $derived(selected === 'new' ? { id: 'new', title: 'Новый промпт' } : items.find((item) => item.id === selected) ?? null);
 	const custom = $derived(customPrompts.find((item) => item.id === selected) ?? null);
 
 	const skillOptions = $derived(
@@ -107,28 +125,49 @@
 	const modelText = $derived(project ? composeModel(project, customConfigsStore.roles, customConfigsStore.skills) : '');
 	const commonInfo = $derived(limitInfo(commonText));
 	const modelInfo = $derived(limitInfo(modelText));
+	const newText = $derived(project ? composeCustom(project, newDraft, customConfigsStore.roles, customConfigsStore.skills) : '');
+	const newInfo = $derived(limitInfo(newText));
+	const customText = $derived(custom && project ? composeCustom(project, custom, customConfigsStore.roles, customConfigsStore.skills) : '');
+	const customInfo = $derived(limitInfo(customText));
 
 	function patch(p) {
 		if (project) projectsStore.patchPrompts(project.id, p);
 	}
 
 	function open(id) {
-		adding = false;
+		showRoleForm = false;
+		showSkillForm = false;
 		selected = id;
 	}
 
 	function backToList() {
 		selected = null;
+		showRoleForm = false;
+		showSkillForm = false;
+	}
+
+	function openNew() {
+		newDraft = emptyDraft();
+		newDraft.roleId = prompts.roleId ?? roleOptions[0]?.value ?? 'coder';
+		newDraft.skills = [...(prompts.startSkills ?? [])];
+		open('new');
 	}
 
 	function addPrompt() {
-		const title = newTitle.trim() || 'Новый промпт';
-		const item = { id: newId('prp'), title, text: newText };
+		const item = {
+			id: newId('prp'),
+			title: newDraft.title.trim() || 'Новый промпт',
+			kind: newDraft.kind,
+			vendor: newDraft.vendor,
+			modelId: newDraft.modelId,
+			roleId: newDraft.roleId,
+			skills: [...(newDraft.skills ?? [])],
+			text: newDraft.text ?? ''
+		};
 		patch({ custom: [...customPrompts, item] });
-		newTitle = '';
-		newText = '';
-		adding = false;
 		selected = item.id;
+		showRoleForm = false;
+		showSkillForm = false;
 	}
 
 	function patchCustom(id, fields) {
@@ -141,7 +180,54 @@
 		if (selected === id) selected = null;
 	}
 
-	function addRole() {
+	function vendorOf(data) {
+		const found = MODELS.find((model) => model.id === data.modelId);
+		if (found) return found.vendor;
+		return data.vendor || VENDORS[0];
+	}
+
+	function pickVendor(data, onpatch, vendor) {
+		const list = modelsByVendor(vendor);
+		onpatch({ vendor, modelId: list[0]?.id ?? data.modelId });
+	}
+
+	function pickKind(data, onpatch, kind) {
+		if (kind === 'model' && !data.modelId) {
+			const list = modelsByVendor(vendorOf(data));
+			onpatch({ kind, modelId: list[0]?.id ?? MODELS[0].id });
+			return;
+		}
+		onpatch({ kind });
+	}
+
+	function addRole(onpatch) {
+		const role = customConfigsStore.addRole({ title: newRoleTitle, directive: newRoleDirective });
+		if (!role) {
+			projectsStore.flash('Нужны название и директива роли');
+			return;
+		}
+		onpatch({ roleId: role.id });
+		newRoleTitle = '';
+		newRoleDirective = '';
+		showRoleForm = false;
+		projectsStore.flash(`Роль «${role.title}» добавлена`);
+	}
+
+	function addSkill(onpatch, data) {
+		const skill = customConfigsStore.addSkill({ name: newSkillName, shortDesc: newSkillDesc, trigger: newSkillTrigger });
+		if (!skill) {
+			projectsStore.flash('Нужны название и описание навыка');
+			return;
+		}
+		onpatch({ skills: [...(data.skills ?? []), skill.id] });
+		newSkillName = '';
+		newSkillDesc = '';
+		newSkillTrigger = '';
+		showSkillForm = false;
+		projectsStore.flash(`Навык «${skill.name}» добавлен`);
+	}
+
+	function addProjectRole() {
 		const role = customConfigsStore.addRole({ title: newRoleTitle, directive: newRoleDirective });
 		if (!role) {
 			projectsStore.flash('Нужны название и директива роли');
@@ -154,7 +240,7 @@
 		projectsStore.flash(`Роль «${role.title}» добавлена`);
 	}
 
-	function addSkill() {
+	function addProjectSkill() {
 		const skill = customConfigsStore.addSkill({ name: newSkillName, shortDesc: newSkillDesc, trigger: newSkillTrigger });
 		if (!skill) {
 			projectsStore.flash('Нужны название и описание навыка');
@@ -169,6 +255,92 @@
 	}
 </script>
 
+{#snippet promptForm(data, onpatch)}
+	<div class="form">
+		<label class="field">
+			<span class="label">Название</span>
+			<UiInput
+				placeholder="Например: Промпт для рефакторинга"
+				value={data.title}
+				oninput={(event) => onpatch({ title: event.currentTarget.value })}
+			/>
+		</label>
+
+		<label class="field">
+			<span class="label">Тип промпта</span>
+			<UiSelect options={KINDS} value={data.kind} onchange={(value) => pickKind(data, onpatch, value)} />
+		</label>
+
+		{#if data.kind === 'model'}
+			<div class="two-col">
+				<label class="field">
+					<span class="label">ИИ</span>
+					<UiSelect
+						options={VENDORS.map((vendor) => ({ value: vendor, label: vendor }))}
+						value={vendorOf(data)}
+						onchange={(value) => pickVendor(data, onpatch, value)}
+					/>
+				</label>
+				<label class="field">
+					<span class="label">Модель ИИ</span>
+					<UiSelect
+						options={modelsByVendor(vendorOf(data)).map((model) => ({ value: model.id, label: model.name }))}
+						value={data.modelId}
+						onchange={(value) => onpatch({ modelId: value, vendor: vendorOf({ modelId: value }) })}
+					/>
+				</label>
+			</div>
+		{/if}
+
+		<label class="field">
+			<span class="label">Роль</span>
+			<UiSelect options={roleOptions} value={data.roleId} onchange={(value) => onpatch({ roleId: value })} />
+		</label>
+		{#if showRoleForm}
+			<div class="subform">
+				<UiInput placeholder="Название роли" bind:value={newRoleTitle} />
+				<UiTextarea rows={3} placeholder="Директива роли: кто ты и как работаешь" bind:value={newRoleDirective} />
+				<div class="row">
+					<UiButton variant="primary" onclick={() => addRole(onpatch)}>Сохранить роль</UiButton>
+					<UiButton onclick={() => (showRoleForm = false)}>Отмена</UiButton>
+				</div>
+			</div>
+		{:else}
+			<UiButton onclick={() => (showRoleForm = true)}>+ Своя роль</UiButton>
+		{/if}
+
+		<ChipSelect
+			label="Навыки"
+			options={skillOptions}
+			value={data.skills ?? []}
+			onchange={(value) => onpatch({ skills: value })}
+		/>
+		{#if showSkillForm}
+			<div class="subform">
+				<UiInput placeholder="Название навыка" bind:value={newSkillName} />
+				<UiInput placeholder="Краткое описание (shortDesc)" bind:value={newSkillDesc} />
+				<UiInput placeholder="Когда срабатывает (trigger)" bind:value={newSkillTrigger} />
+				<div class="row">
+					<UiButton variant="primary" onclick={() => addSkill(onpatch, data)}>Сохранить навык</UiButton>
+					<UiButton onclick={() => (showSkillForm = false)}>Отмена</UiButton>
+				</div>
+			</div>
+		{:else}
+			<UiButton onclick={() => (showSkillForm = true)}>+ Свой навык</UiButton>
+		{/if}
+
+		<label class="field">
+			<span class="label">Свободный текст</span>
+			<UiTextarea
+				rows={10}
+				placeholder="Дополнительные инструкции, которые добавятся в конец промпта…"
+				value={data.text}
+				oninput={(event) => onpatch({ text: event.currentTarget.value })}
+			/>
+		</label>
+	</div>
+{/snippet}
+
 {#if !project}
 	<UiCard title="Проект не найден">
 		<p class="muted">Выбери проект в списке или создай новый в мастере.</p>
@@ -177,33 +349,10 @@
 {:else if !current}
 	<UiCard title="Промпты проекта" subtitle="Выберите промпт из списка, чтобы открыть его">
 		{#snippet actions()}
-			<UiButton
-				variant="icon-plain"
-				title={adding ? 'Закрыть форму' : 'Добавить промпт'}
-				onclick={() => (adding = !adding)}
-			>
-				<UiIcon name={adding ? 'close' : 'add'} size={20} />
+			<UiButton variant="icon-plain" title="Добавить промпт" onclick={openNew}>
+				<UiIcon name="add" size={20} />
 			</UiButton>
 		{/snippet}
-
-		{#if adding}
-			<div class="add-form">
-				<label class="field">
-					<span class="label">Название</span>
-					<UiInput placeholder="Например: Промпт для рефакторинга" bind:value={newTitle} />
-				</label>
-				<label class="field">
-					<span class="label">Текст промпта</span>
-					<UiTextarea rows={8} placeholder="Введите текст промпта…" bind:value={newText} />
-				</label>
-				<div class="row">
-					<UiButton variant="primary" onclick={addPrompt}>
-						<UiIcon name="add" size={16} /> Добавить промпт
-					</UiButton>
-					<UiButton onclick={() => (adding = false)}>Отмена</UiButton>
-				</div>
-			</div>
-		{/if}
 
 		<div class="plist">
 			{#each items as item (item.id)}
@@ -226,7 +375,23 @@
 		<span class="detail-title">{current.title}</span>
 	</div>
 
-	{#if selected === 'start'}
+	{#if selected === 'new'}
+		<div class="grid">
+			<UiCard title="Новый промпт" subtitle="Тип промпта, роль, навыки и свободный текст">
+				{@render promptForm(newDraft, (fields) => Object.assign(newDraft, fields))}
+				<div class="row actions-row">
+					<UiButton variant="primary" onclick={addPrompt}>
+						<UiIcon name="add" size={16} /> Добавить промпт
+					</UiButton>
+					<UiButton onclick={backToList}>Отмена</UiButton>
+				</div>
+			</UiCard>
+
+			<CopyCard title="Готовый промпт" text={newText} copyLabel="Скопировать промпт">
+				<CharCounter count={newInfo.count} limit={newInfo.limit} warnAt={newInfo.warnAt} hint={newInfo.hint} />
+			</CopyCard>
+		</div>
+	{:else if selected === 'start'}
 		<div class="grid">
 			<UiCard title="Стартовый промпт" subtitle="Сценарий, задача, точка входа, навыки и правила">
 				<div class="form">
@@ -281,7 +446,7 @@
 		</div>
 	{:else if selected === 'common'}
 		<div class="grid">
-			<UiCard title="Системный (Общий)" subtitle="Автосборка: стек, слои, .ai/, токен и запреты">
+			<UiCard title="Системный (Общий)" subtitle="Автосборка: стек, слои, точки входа, .ai/, токен и запреты">
 				<ul class="facts">
 					<li>Формат: {project.format === 'mono' ? `монорепозиторий ${project.rootName}` : 'одиночный проект'}</li>
 					<li>Архитектура: {project.atomicArch ? 'HeadMad/atomic-architecture' : 'выключена'}</li>
@@ -319,7 +484,7 @@
 							<UiInput placeholder="Название роли" bind:value={newRoleTitle} />
 							<UiTextarea rows={3} placeholder="Директива роли: кто ты и как работаешь" bind:value={newRoleDirective} />
 							<div class="row">
-								<UiButton variant="primary" onclick={addRole}>Сохранить роль</UiButton>
+								<UiButton variant="primary" onclick={addProjectRole}>Сохранить роль</UiButton>
 								<UiButton onclick={() => (showRoleForm = false)}>Отмена</UiButton>
 							</div>
 						</div>
@@ -340,7 +505,7 @@
 							<UiInput placeholder="Краткое описание (shortDesc)" bind:value={newSkillDesc} />
 							<UiInput placeholder="Когда срабатывает (trigger)" bind:value={newSkillTrigger} />
 							<div class="row">
-								<UiButton variant="primary" onclick={addSkill}>Сохранить навык</UiButton>
+								<UiButton variant="primary" onclick={addProjectSkill}>Сохранить навык</UiButton>
 								<UiButton onclick={() => (showSkillForm = false)}>Отмена</UiButton>
 							</div>
 						</div>
@@ -367,47 +532,23 @@
 		/>
 	{:else if custom}
 		<div class="grid">
-			<UiCard title="Свой промпт" subtitle="Название и текст сохраняются в проекте">
-				<div class="form">
-					<label class="field">
-						<span class="label">Название</span>
-						<UiInput
-							value={custom.title}
-							oninput={(event) => patchCustom(custom.id, { title: event.currentTarget.value })}
-						/>
-					</label>
-					<label class="field">
-						<span class="label">Текст промпта</span>
-						<UiTextarea
-							rows={12}
-							value={custom.text}
-							oninput={(event) => patchCustom(custom.id, { text: event.currentTarget.value })}
-						/>
-					</label>
-					<div class="row">
-						<UiButton variant="danger" onclick={() => removeCustom(custom.id)}>
-							<UiIcon name="delete" size={16} /> Удалить промпт
-						</UiButton>
-					</div>
+			<UiCard title="Промпт" subtitle="Тип, роль, навыки и свободный текст">
+				{@render promptForm(custom, (fields) => patchCustom(custom.id, fields))}
+				<div class="row actions-row">
+					<UiButton variant="danger" onclick={() => removeCustom(custom.id)}>
+						<UiIcon name="delete" size={16} /> Удалить промпт
+					</UiButton>
 				</div>
 			</UiCard>
 
-			<CopyCard title="Готовый промпт" text={custom.text} copyLabel="Скопировать промпт" />
+			<CopyCard title="Готовый промпт" text={customText} copyLabel="Скопировать промпт">
+				<CharCounter count={customInfo.count} limit={customInfo.limit} warnAt={customInfo.warnAt} hint={customInfo.hint} />
+			</CopyCard>
 		</div>
 	{/if}
 {/if}
 
 <style>
-	.add-form {
-		display: flex;
-		flex-direction: column;
-		gap: var(--sp-3);
-		border: 1px dashed var(--c-border);
-		border-radius: var(--r-md);
-		padding: var(--sp-3);
-		margin-bottom: var(--sp-3);
-	}
-
 	.plist {
 		display: flex;
 		flex-direction: column;
@@ -493,10 +634,20 @@
 		gap: var(--sp-3);
 	}
 
+	.actions-row {
+		margin-top: var(--sp-4);
+	}
+
 	.field {
 		display: flex;
 		flex-direction: column;
 		gap: var(--sp-2);
+	}
+
+	.two-col {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+		gap: var(--sp-3);
 	}
 
 	.label {

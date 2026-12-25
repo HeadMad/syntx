@@ -8,8 +8,8 @@
 	--c-border-subtle: #eaeef2;
 	--c-text: #24292f;
 	--c-muted: #57606a;
-	--c-accent: #0969da;
-	--c-accent-hover: #0353a4;
+	--c-accent: #57606a;
+	--c-accent-hover: #24292f;
 	--c-accent-text: #ffffff;
 	--c-code-bg: #f6f8fa;
 	--c-code-text: #24292f;
@@ -55,8 +55,8 @@
 	--c-border-subtle: #21262d;
 	--c-text: #c9d1d9;
 	--c-muted: #8b949e;
-	--c-accent: #2f81f7;
-	--c-accent-hover: #388bfd;
+	--c-accent: #8b949e;
+	--c-accent-hover: #c9d1d9;
 	--c-accent-text: #ffffff;
 	--c-code-bg: #0d1117;
 	--c-code-text: #c9d1d9;

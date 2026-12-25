@@ -23,7 +23,6 @@
 	<pre class="out">{text}</pre>
 	<div class="actions">
 		<UiButton variant="primary" onclick={copy}>{copied ? 'Скопировано ✓' : copyLabel}</UiButton>
-		<span class="stats">{text.length} симв. · {text.split('\n').length} строк</span>
 	</div>
 </UiCard>
 

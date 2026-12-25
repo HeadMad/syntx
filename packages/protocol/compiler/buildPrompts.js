@@ -79,6 +79,21 @@ export function projectBlock(project, archetypes = []) {
 	return lines.join('\n');
 }
 
+/** Блок «Точки входа». */
+export function entriesBlock(project, archetypes = []) {
+	const lines = [];
+	const entry = String(project.prompts?.entry ?? '').trim();
+	if (entry) lines.push(`- Точка входа: \`${entry}\``);
+	for (const module of project.modules ?? []) {
+		const archetype = (archetypes ?? []).find((item) => item.id === module.archetypeId);
+		const base = module.path ? `${module.path}/` : '';
+		const dir = module.customEntry || archetype?.entry || 'src';
+		lines.push(`- ${archetype?.title ?? module.archetypeId ?? 'модуль'}: \`${base}${dir}\``);
+	}
+	if (!lines.length) return '';
+	return ['## Точки входа', '', ...lines].join('\n');
+}
+
 /** Блок «Вторая память». */
 export function memoryBlock(project) {
 	if (!project.memory) return '';
@@ -137,6 +152,8 @@ export function buildSystemCommon({ project, skills, rules, archetypes }) {
 	const parts = [];
 	parts.push(`# Системный промпт (общий) — ${project.name || 'проект'}`);
 	parts.push(`## Проект\n\n${projectBlock(project, archetypes)}`);
+	const entries = entriesBlock(project, archetypes);
+	if (entries) parts.push(entries);
 	parts.push('## Роль\n\nТы — инженер проекта. Работаешь в репозитории из песочницы, отвечаешь кратко и по делу.');
 	if (project.atomicArch && rules?.length) parts.push(`## Архитектура\n\n${rulesLines(rules)}`);
 	if (skills?.length) parts.push(`## Навыки\n\n${skillLines(skills)}`);
@@ -168,8 +185,12 @@ export function buildSystemModel({ project, model, role, skills, rules, archetyp
 		);
 	}
 	parts.push(`## Проект\n\n${projectBlock(project, archetypes)}`);
+	const entriesModel = entriesBlock(project, archetypes);
+	if (entriesModel) parts.push(entriesModel);
 	if (skills?.length) parts.push(`## Навыки\n\n${skillLines(skills)}`);
 	if (project.atomicArch && rules?.length) parts.push(`## Правила\n\n${rulesLines(rules)}`);
+	const memoryModel = memoryBlock(project);
+	if (memoryModel) parts.push(memoryModel);
 	parts.push(bansBlock(project));
 	return parts.join('\n\n');
 }

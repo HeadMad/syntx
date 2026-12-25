@@ -34,8 +34,7 @@ export const SCENARIO_LIST = SCENARIOS;
 export const WIZARD_STEPS = [
 	'Формат репозитория',
 	'Название и привязка репозитория',
-	'Тип проекта',
-	'Технологии',
+	'Тип проекта и технологии',
 	'Архитектура',
 	'Вторая память и файлы агента'
 ];
@@ -59,6 +58,14 @@ export function archetypeById(id) {
 /** Иконка архетипа. */
 export function archetypeIcon(id) {
 	return ARCHETYPE_ICONS[id] ?? 'folder';
+}
+
+/** Список ИИ (производителей), у которых есть модели. */
+export const VENDORS = [...new Set(MODELS.map((item) => item.vendor))];
+
+/** Модели конкретного ИИ. */
+export function modelsByVendor(vendor) {
+	return MODELS.filter((item) => item.vendor === vendor);
 }
 
 /** Модель по id. */
@@ -137,7 +144,8 @@ export function newModule(archetypeId = 'web-pwa', path = '', id = '') {
 		archetypeId,
 		stack: archetype ? [...archetype.stack] : [],
 		lang: archetype?.lang ?? 'JS',
-		customTech: ''
+		customTech: '',
+		customTechs: []
 	};
 }
 
@@ -148,7 +156,8 @@ export function resetStack(module, archetypeId) {
 		...module,
 		archetypeId,
 		stack: archetype ? [...archetype.stack] : [],
-		lang: archetype?.lang ?? module.lang ?? 'JS'
+		lang: archetype?.lang ?? module.lang ?? 'JS',
+		customTechs: Array.isArray(module.customTechs) ? [...module.customTechs] : []
 	};
 }
 
@@ -204,6 +213,42 @@ export function composeModel(project, customRoles = [], customSkills = []) {
 		rules: rulesByIds(project.rules ?? [], project.atomicArch),
 		archetypes: ARCHETYPES
 	});
+}
+
+/** Свой промпт: база по типу + свободный текст снизу. */
+export function composeCustom(project, item, customRoles = [], customSkills = []) {
+	const kind = item?.kind ?? 'start';
+	const skills = skillsByIds(item?.skills ?? [], customSkills);
+	let base = '';
+	if (kind === 'model') {
+		base = buildSystemModel({
+			project,
+			model: modelById(item?.modelId ?? project.prompts?.modelId),
+			role: roleById(item?.roleId ?? project.prompts?.roleId, customRoles),
+			skills,
+			rules: rulesByIds(project.rules ?? [], project.atomicArch),
+			archetypes: ARCHETYPES
+		});
+	} else if (kind === 'common') {
+		base = buildSystemCommon({
+			project,
+			skills,
+			rules: rulesByIds(project.rules ?? [], project.atomicArch),
+			archetypes: ARCHETYPES
+		});
+	} else {
+		base = buildStartPrompt({
+			project,
+			scenario: project.prompts?.scenario,
+			task: project.prompts?.task,
+			entry: project.prompts?.entry,
+			skills,
+			rules: rulesByIds(project.prompts?.startRules ?? [], project.atomicArch),
+			archetypes: ARCHETYPES
+		});
+	}
+	const extra = String(item?.text ?? '').trim();
+	return extra ? `${base}\n\n${extra}` : base;
 }
 
 /** Сниппет Re-auth для песочницы. */

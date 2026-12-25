@@ -1,13 +1,14 @@
 <script>
 	import UiHint from '$lib/ui/UiHint/index.js';
-	let { title = '', subtitle = '', hint = '', tone = 'default', actions = null, children } = $props();
+	let { title = '', subtitle = '', hint = '', tone = 'default', actions = null, leading = null, children } = $props();
 </script>
 
 <section class="card {tone}">
 	{#if title || subtitle || actions}
 		<header class="head">
-			{#if title || actions}
+			{#if title || actions || leading}
 				<div class="head-row">
+					{#if leading}{@render leading()}{/if}
 					{#if title}<h2>{title}</h2>{/if}
 					{#if hint}<UiHint text={hint} />{/if}
 					{#if actions}<div class="head-actions">{@render actions()}</div>{/if}

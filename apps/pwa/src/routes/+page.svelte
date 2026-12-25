@@ -66,7 +66,9 @@
 		{/key}
 	{/if}
 
-	<ProjectList projects={projectsStore.sorted} showEmpty={!showWizard} onadd={openWizard} />
+	{#if !showWizard}
+		<ProjectList projects={projectsStore.sorted} showEmpty={true} onadd={openWizard} />
+	{/if}
 </WorkspaceLayout>
 
 <style>

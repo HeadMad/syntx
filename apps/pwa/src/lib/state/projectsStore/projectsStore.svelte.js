@@ -19,7 +19,8 @@ function normalizeProject(raw) {
 				archetypeId: module.archetypeId ?? 'web-pwa',
 				stack: Array.isArray(module.stack) ? module.stack : [],
 				lang: module.lang ?? 'JS',
-				customTech: module.customTech ?? ''
+				customTech: module.customTech ?? '',
+				customTechs: Array.isArray(module.customTechs) ? module.customTechs : []
 			}))
 		: [newModule('web-pwa')];
 	return {
@@ -53,7 +54,16 @@ function normalizeProject(raw) {
 			custom: Array.isArray(raw.prompts?.custom)
 				? raw.prompts.custom
 						.filter((item) => item && typeof item.id === 'string' && item.id)
-						.map((item) => ({ id: item.id, title: String(item.title ?? '').trim() || 'Свой промпт', text: String(item.text ?? '') }))
+						.map((item) => ({
+							id: item.id,
+							title: String(item.title ?? '').trim() || 'Свой промпт',
+							kind: ['start', 'common', 'model'].includes(item.kind) ? item.kind : 'start',
+							vendor: String(item.vendor ?? ''),
+							modelId: String(item.modelId ?? ''),
+							roleId: String(item.roleId ?? ''),
+							skills: Array.isArray(item.skills) ? item.skills : [],
+							text: String(item.text ?? '')
+						}))
 				: []
 		}
 	};
