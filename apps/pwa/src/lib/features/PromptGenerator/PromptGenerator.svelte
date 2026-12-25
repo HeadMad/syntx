@@ -22,6 +22,7 @@
 		composeStart,
 		composeCommon,
 		composeModel,
+		composeReauth,
 		limitInfo,
 		syntxHint
 	} from '$lib/js/protocolAdapter/index.js';
@@ -41,6 +42,7 @@
 	const project = $derived(projectsStore.active);
 	const prompts = $derived(project?.prompts ?? {});
 	const customPrompts = $derived(prompts.custom ?? []);
+	const reauthSnippet = $derived(project ? composeReauth(project) : '');
 
 	const items = $derived([
 		{
@@ -61,6 +63,16 @@
 			desc: 'Модель, роль и активные навыки',
 			icon: 'smart_toy'
 		},
+		...(project?.github?.enabled
+			? [
+					{
+						id: 'reauth',
+						title: 'Восстановить доступ к репо',
+						desc: 'Re-auth: репозиторий и PAT для песочницы',
+						icon: 'key'
+					}
+				]
+			: []),
 		...customPrompts.map((item) => ({
 			id: item.id,
 			title: item.title,
@@ -164,23 +176,18 @@
 	</UiCard>
 {:else if !current}
 	<UiCard title="Промпты проекта" subtitle="Выберите промпт из списка, чтобы открыть его">
-		<div class="plist">
-			{#each items as item (item.id)}
-				<button type="button" class="prow" onclick={() => open(item.id)}>
-					<span class="prow-icon"><UiIcon name={item.icon} size={20} /></span>
-					<span class="prow-text">
-						<strong>{item.title}</strong>
-						<span>{item.desc}</span>
-					</span>
-					<UiIcon name="chevron_right" size={20} />
-				</button>
-			{/each}
-		</div>
-	</UiCard>
+		{#snippet actions()}
+			<UiButton
+				variant="icon-plain"
+				title={adding ? 'Закрыть форму' : 'Добавить промпт'}
+				onclick={() => (adding = !adding)}
+			>
+				<UiIcon name={adding ? 'close' : 'add'} size={20} />
+			</UiButton>
+		{/snippet}
 
-	<UiCard title="Новый промпт" subtitle="Свой промпт для этого проекта">
 		{#if adding}
-			<div class="form">
+			<div class="add-form">
 				<label class="field">
 					<span class="label">Название</span>
 					<UiInput placeholder="Например: Промпт для рефакторинга" bind:value={newTitle} />
@@ -196,11 +203,20 @@
 					<UiButton onclick={() => (adding = false)}>Отмена</UiButton>
 				</div>
 			</div>
-		{:else}
-			<UiButton onclick={() => (adding = true)}>
-				<UiIcon name="add" size={16} /> Добавить промпт
-			</UiButton>
 		{/if}
+
+		<div class="plist">
+			{#each items as item (item.id)}
+				<button type="button" class="prow" onclick={() => open(item.id)}>
+					<span class="prow-icon"><UiIcon name={item.icon} size={20} /></span>
+					<span class="prow-text">
+						<strong>{item.title}</strong>
+						<span>{item.desc}</span>
+					</span>
+					<UiIcon name="chevron_right" size={20} />
+				</button>
+			{/each}
+		</div>
 	</UiCard>
 {:else}
 	<div class="detail-head">
@@ -342,6 +358,13 @@
 				<CharCounter count={modelInfo.count} limit={modelInfo.limit} warnAt={modelInfo.warnAt} hint={modelInfo.hint} />
 			</CopyCard>
 		</div>
+	{:else if selected === 'reauth'}
+		<CopyCard
+			title="Восстановить доступ к репо (Re-auth)"
+			hint="Нужны только репозиторий и PAT. Сохрани их вне репозитория — например в ~/.syntx/auth.env (или .env из .gitignore): эти данные не коммитятся и не пушатся в репо. Дальше бери их из файла."
+			text={reauthSnippet}
+			copyLabel="Скопировать доступ для песочницы"
+		/>
 	{:else if custom}
 		<div class="grid">
 			<UiCard title="Свой промпт" subtitle="Название и текст сохраняются в проекте">
@@ -375,6 +398,16 @@
 {/if}
 
 <style>
+	.add-form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--sp-3);
+		border: 1px dashed var(--c-border);
+		border-radius: var(--r-md);
+		padding: var(--sp-3);
+		margin-bottom: var(--sp-3);
+	}
+
 	.plist {
 		display: flex;
 		flex-direction: column;

@@ -50,7 +50,6 @@
 	onback={finishEdit}
 	ondelete={deleteProject}
 	onedit={startEdit}
-	showReauth={!editing}
 >
 	{#if editing && projectsStore.active}
 		<ProjectWizard

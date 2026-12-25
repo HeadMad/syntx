@@ -31,7 +31,6 @@
 - `ProjectList/` (`ProjectList.svelte`) — Список проектов: карточка открывает проект, действия в UiMenu (три точки)
 - `ProjectWizard/` (`ProjectWizard.svelte`) — Мастер проекта: шаг 0 формат репо, шаг 1 архетипы и стек, шаг 2 архитектура
 - `PromptGenerator/` (`PromptGenerator.svelte`) — Генератор трёх промптов: стартовый, системный общий и системный для модели, с
-- `ReauthBox/` (`ReauthBox.svelte`) — Компактная карточка восстановления доступа к репо: токен, клон и продолжение с
 
 ## apps/pwa/src/lib/widgets/
 - `WorkspaceLayout/` (`WorkspaceLayout.svelte`) — Каркас экрана: шапка SYNTAX / ai toolkit, слот actions, меню проекта
