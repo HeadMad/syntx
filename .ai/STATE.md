@@ -1,21 +1,18 @@
 # STATE
 
 ## Сделано (последний шаг)
-- Браузерное расширение `apps/extension` (MV3, без сборки, общие токены темы с PWA):
-  - `src/background.js` — движок: привязки, разбор команд, очередь задач, задержки, состояние агента, сериализация операций (serial), pump по таймеру и chrome.alarms.
-  - `src/commands.js` — протокол команд: `parseCommands` (блоки ```syntx``` и `[[syntx:…]]`), `composeTaskText`, настройки агента по умолчанию.
-  - `src/content.js` — content script: поле ввода/кнопка отправки (свои селекторы или автоопределение), MutationObserver по ответам, бейдж «Syntx · проект», игнор текста задач пользователя (нужен JSON-payload в блоке syntx).
-  - `src/app/*` — интерфейс: список проектов, страница проекта, привязки к страницам (несколько на проект), пульт агента, журнал, темы.
-  - Несколько привязок к страницам; у каждой — свои селекторы (input/send/message) и статус.
-  - Цикл: Старт → задача → ответ модели → команды → следующая задача; `next/queue/wait/set/open/notify/stop`; авто-продолжение при отсутствии команд; лимит шагов; пауза/стоп.
-- Протокол в `packages/protocol`: `configs/commands.config.json` + `compiler/buildCommands.js` (`buildCommandsBlock`, `buildTaskReminder`), блок команд добавлен в стартовый и системный общий промпты PWA.
-- Проверено в Chromium (Playwright, расширение загружено): создание проекта, привязка двух страниц, бейдж, автоцикл 6 шагов, стоп/рестарт, парсер всех команд.
+- `apps/extension` 0.2: интерфейс и настройки.
+  - Шапка: кнопка настроек + меню (⋮) — иконковые табы расположения (popup / side panel / встроенная панель в страницу) + сторона (слева/справа) + ползунок ширины (300–860px, плюс ресайз мышью в content.js) + переключение темы. `background.js`: `applyLayout` (action.setPopup / sidePanel.setPanelBehavior), в embedded клик по иконке открывает/скрывает панель.
+  - Popup: фиксированная ширина 400px (`html[data-surface='popup']`), не схлопывается на странице проекта; ре-рендер только при изменении состояния (snapshot).
+  - Иконки — локальный шрифт Material Symbols (`src/fonts/material-symbols-outlined.woff2`, 4MB, ligatures), эмодзи убраны. `ui.js`: esc/icon/fmtTime/setByPath.
+  - Настройки (`settings.js`, 5 вкладок): Селекторы (input/send/canvas/user/assistant/model/modelOption + пикер `ads_click`: outline по ховеру, клик → CSS-селектор → storage; Esc/отмена), Нейросети (каталог `src/catalog.json` из protocol: модели, роли, функции, temperature, промпт), Промпты (общий, словарь `COMMAND_DICTIONARY`, промпты моделей, отправка в чат), Переписка (keep N, подсчёт и удаление ранних сообщений из DOM), Оркестратор (single/router/orchestrator, модель и промпт оркестратора, правила match→модель/роль/промпт).
+  - `background.js`: `picker:start/cancel`, `picker:result` → сохранение селектора; `history:count/trim`; маршрутизация `matchRoute` (assign/role из команды или правила), `pump` переключает модель (`content:set-model`, run.activeModel) и добавляет «Исполнитель/Роль» в задачу; `content:hello` пишет lastSeenAt не чаще 60с.
+  - `content.js`: пикер, история, setModel (select или кастомный дропдаун), встроенная панель iframe (`?embedded=1`), перечитывает привязку при изменении storage.bindings.
+- Проверено в Chromium (Playwright): режимы popup/side/embedded, ресайз/сторона, тема, пикер (hover outline → #prompt), модели/промпты/правила, маршрутизация next → gemini + роль, подсчёт/обрезка истории (4+4 → 1+1), цикл агента. Ошибок нет.
 
 ## Изменённые файлы
-- packages/protocol/{configs/commands.config.json, compiler/buildCommands.js, compiler/buildPrompts.js, index.js}
-- apps/extension/{manifest.json, package.json, README.md, icons/*, src/background.js, src/content.js, src/commands.js, src/app/{index.html,app.css,app.js}}
+- apps/extension/{manifest.json, package.json, README.md, src/background.js, src/content.js, src/commands.js, src/catalog.json, src/fonts/*, src/app/{app.js,app.css,ui.js,settings.js}}
 - PROJECT.md, .ai/STATE.md
 
 ## Следующий шаг
-- Загрузить расширение в Chrome (chrome://extensions → «Загрузить распакованное» → apps/extension), привязать страницу чата Syntx, «Старт».
-- При необходимости: селекторы конкретной вёрстки чата в карточке привязки; вкладка/панель управления на других страницах.
+- Перезагрузить расширение в chrome://extensions (обновились manifest/permissions/fonts), проверить на реальном чате: селекторы, переключатель модели, оркестратор.

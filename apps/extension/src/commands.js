@@ -10,6 +10,13 @@ export const MAX_LOG = 120;
 const BLOCK_RE = /```(?:syntx|syntx-commands?)\s*([\s\S]*?)```/gi;
 const INLINE_RE = /\[\[\s*syntx\s*:\s*([\s\S]*?)\]\]/gi;
 
+/** Компактный словарь функций — вставляется в системные промпты. */
+export const COMMAND_DICTIONARY =
+	'syntx v1 — блок ```syntx``` в конце ответа: JSON-объект или массив. ' +
+	'next{task,delay?,assign?,role?} — следующий шаг (assign — id модели-исполнителя, role — роль); ' +
+	'queue{tasks[]} — несколько задач; wait{sec}; set{key,value} — состояние агента; ' +
+	'open{url}; notify{text}; stop{reason} — завершить цикл.';
+
 /** Вырезает тела всех блоков команд из текста ответа. */
 export function extractCommandBlocks(text) {
 	const source = String(text ?? '');
@@ -28,6 +35,8 @@ export function normalizeCommand(raw) {
 	if (typeof out.delay === 'string') out.delay = Number(out.delay) || 0;
 	if (typeof out.sec === 'string') out.sec = Number(out.sec) || 0;
 	if (typeof out.task === 'string') out.task = out.task.trim();
+	if (typeof out.assign === 'string') out.assign = out.assign.trim();
+	if (typeof out.role === 'string') out.role = out.role.trim();
 	if (Array.isArray(out.tasks)) out.tasks = out.tasks.map((item) => String(item ?? '').trim()).filter(Boolean);
 	return out;
 }
@@ -67,16 +76,20 @@ export function parseCommands(text) {
 	return { commands, errors };
 }
 
-/** Текст задачи, который уходит в чат: задача + контекст состояния + напоминание о блоке команд. */
-export function composeTaskText({ task, iteration = 1, state = {}, reminder = '' }) {
-	const lines = [String(task ?? '').trim()];
+/** Текст задачи, который уходит в чат: роль/модель + задача + состояние + напоминание. */
+export function composeTaskText({ task, iteration = 1, state = {}, reminder = '', role = '', model = '', roleDirective = '' }) {
+	const lines = [];
+	if (model) lines.push(`Исполнитель: ${model}.`);
+	if (role) lines.push(`Роль: ${role}${roleDirective ? ` — ${roleDirective}` : ''}.`);
+	const body = [String(task ?? '').trim()];
+	if (lines.length) body.unshift(lines.join(' '), '');
 	const entries = Object.entries(state ?? {}).filter(([, value]) => String(value ?? '').trim());
 	if (entries.length) {
-		lines.push('', `Состояние агента: ${entries.map(([key, value]) => `${key}=${value}`).join('; ')}.`);
+		body.push('', `Состояние агента: ${entries.map(([key, value]) => `${key}=${value}`).join('; ')}.`);
 	}
-	if (iteration) lines.push('', `Шаг агента: ${iteration}.`);
-	if (reminder) lines.push(reminder);
-	return lines.join('\n').trim();
+	if (iteration) body.push('', `Шаг агента: ${iteration}.`);
+	if (reminder) body.push(reminder);
+	return body.join('\n').trim();
 }
 
 /** Значение по умолчанию для поля «продолжение», если модель не прислала команд. */
@@ -93,7 +106,15 @@ export const DEFAULT_AGENT = {
 	state: {}
 };
 
-/** Безопасный разбор JSON-строки состояния агента. */
+/** Промпт оркестратора по умолчанию. */
+export const DEFAULT_ORCHESTRATOR_PROMPT = [
+	'Ты — оркестратор агента. Планируй работу и раздавай шаги исполнителям.',
+	'В конце каждого ответа добавляй блок syntx с командами.',
+	'В next указывай assign (id модели из списка) и role, если шаг должен выполнять другой исполнитель.',
+	'Если вся работа завершена — stop.'
+].join('\n');
+
+/** Разбор состояния агента из текста key=value. */
 export function parseState(text) {
 	const result = {};
 	for (const line of String(text ?? '').split(/\r?\n/)) {

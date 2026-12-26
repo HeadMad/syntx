@@ -8,6 +8,33 @@ import { parseCommands, composeTaskText, DEFAULT_AGENT, MAX_LOG } from './comman
 
 const STORE_DEFAULTS = { projects: [], bindings: {}, runs: {}, settings: { theme: 'light' } };
 const ALARM = 'syntx-pump';
+const POPUP_URL = 'src/app/index.html';
+
+/** Расположение интерфейса расширения: popup | side | embedded. */
+function normalizeLayout(raw) {
+	const layout = raw && typeof raw === 'object' ? raw : {};
+	return {
+		mode: ['popup', 'side', 'embedded'].includes(layout.mode) ? layout.mode : 'popup',
+		side: layout.side === 'left' ? 'left' : 'right',
+		width: Math.min(900, Math.max(300, Number(layout.width) || 380)),
+		panelOpen: layout.panelOpen !== false
+	};
+}
+
+/** Применяет выбранное расположение: popup / боковая панель / встраиваемая панель. */
+async function applyLayout(settings) {
+	const layout = normalizeLayout(settings?.layout);
+	try {
+		await chrome.action.setPopup({ popup: layout.mode === 'popup' ? POPUP_URL : '' });
+	} catch {
+		/* ignore */
+	}
+	try {
+		await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: layout.mode === 'side' });
+	} catch {
+		/* ignore */
+	}
+}
 const TASK_REMINDER =
 	'В конце ответа добавь блок ```syntx``` с JSON-командой: `{"cmd":"next","task":"...","delay":15}` — или `{"cmd":"stop","reason":"..."}`, если работа завершена.';
 
@@ -91,6 +118,15 @@ function normalizeProject(raw) {
 	};
 }
 
+const SELECTOR_KEYS = ['input', 'send', 'message', 'canvas', 'user', 'assistant', 'model', 'modelOption'];
+
+function normalizeSelectors(raw) {
+	const selectors = raw && typeof raw === 'object' ? raw : {};
+	const out = {};
+	for (const key of SELECTOR_KEYS) out[key] = String(selectors[key] ?? '');
+	return out;
+}
+
 function normalizeBinding(raw) {
 	if (!raw || typeof raw !== 'object') return null;
 	const url = normalizeUrl(raw.url);
@@ -100,11 +136,7 @@ function normalizeBinding(raw) {
 		id: String(raw.id || newId('bind')),
 		url,
 		title: String(raw.title ?? ''),
-		selectors: {
-			input: String(selectors.input ?? ''),
-			send: String(selectors.send ?? ''),
-			message: String(selectors.message ?? '')
-		},
+		selectors: normalizeSelectors(selectors),
 		createdAt: Number(raw.createdAt) || Date.now(),
 		lastSeenAt: Number(raw.lastSeenAt) || 0
 	};
@@ -118,6 +150,7 @@ function normalizeRun(raw = {}) {
 		queue: Array.isArray(raw.queue) ? raw.queue.filter((item) => item?.task) : [],
 		nextAt: Number(raw.nextAt) || 0,
 		lastHash: String(raw.lastHash ?? ''),
+		activeModel: String(raw.activeModel ?? ''),
 		log: Array.isArray(raw.log) ? raw.log.slice(-MAX_LOG) : [],
 		updatedAt: Number(raw.updatedAt) || 0
 	};
@@ -158,6 +191,22 @@ async function sendTextToBinding(projectId, binding, text) {
 		}
 	}
 	return { ok: false, error: lastError };
+}
+
+/** Отправляет сообщение в content script вкладки, где открыта привязанная страница. */
+async function sendToBindingTab(binding, message) {
+	const tabs = await chrome.tabs.query({});
+	const matches = tabs.filter((tab) => tab.url && urlMatches(binding.url, tab.url));
+	const ordered = matches.sort((a, b) => Number(b.active) - Number(a.active));
+	for (const tab of ordered) {
+		try {
+			const response = await chrome.tabs.sendMessage(tab.id, message);
+			return { ok: true, tabId: tab.id, response };
+		} catch {
+			/* вкладка без content script — пробуем следующую */
+		}
+	}
+	return { ok: false, error: ordered.length ? 'Content script не отвечает — обновите страницу' : 'Привязанная страница не открыта' };
 }
 
 function logAndSaveRun(runs, projectId, run) {
@@ -215,11 +264,23 @@ async function pump(projectId) {
 		return;
 	}
 
+	const modelName = String(item.assign ?? '').trim();
+	if (modelName && modelName !== run.activeModel && binding.selectors?.model) {
+		const switched = await sendToBindingTab(binding, { type: 'content:set-model', name: modelName });
+		if (switched.ok && switched.response?.ok) addLog(run, 'cmd', `Модель: ${modelName}`);
+		else addLog(run, 'info', `Модель «${modelName}» не переключена: ${switched.response?.error || switched.error || 'нет селектора'}`);
+		run.activeModel = switched.ok && switched.response?.ok ? modelName : run.activeModel;
+	} else if (modelName) {
+		run.activeModel = modelName;
+	}
+
 	const text = composeTaskText({
 		task: item.task,
 		iteration: run.iteration + 1,
 		state: agent.state,
-		reminder: TASK_REMINDER
+		reminder: TASK_REMINDER,
+		role: item.role ?? '',
+		model: modelName
 	});
 	const result = await sendTextToBinding(projectId, binding, text);
 	if (!result.ok) {
@@ -234,6 +295,30 @@ async function pump(projectId) {
 	run.nextAt = 0;
 	addLog(run, 'send', `Шаг ${run.iteration}: ${truncate(item.task, 100)}`);
 	await logAndSaveRun(runs, projectId, run);
+}
+
+/** Маршрутизация задачи: явные assign/role из команды или правило из настроек оркестратора. */
+function matchRoute(settings, task, command = {}) {
+	const explicit = {
+		assign: String(command.assign ?? '').trim(),
+		role: String(command.role ?? '').trim(),
+		prompt: ''
+	};
+	if (explicit.assign || explicit.role) return explicit;
+	const rules = Array.isArray(settings?.orchestrator?.rules) ? settings.orchestrator.rules : [];
+	const text = String(task ?? '').toLowerCase();
+	for (const rule of rules) {
+		const match = String(rule.match ?? '').trim().toLowerCase();
+		if (!match) continue;
+		let hit = false;
+		try {
+			hit = new RegExp(match, 'i').test(text);
+		} catch {
+			hit = text.includes(match);
+		}
+		if (hit) return { assign: String(rule.modelId ?? ''), role: String(rule.role ?? ''), prompt: String(rule.prompt ?? '') };
+	}
+	return { assign: '', role: '', prompt: '' };
 }
 
 /** Обрабатывает ответ нейросети: разбирает команды и двигает цикл. */
@@ -264,12 +349,14 @@ async function handleAssistant(sender, message) {
 	let stateChanged = false;
 	for (const command of commands) {
 		if (command.cmd === 'next' && command.task) {
-			run.queue = [...run.queue, { task: command.task, delaySec: clamp(command.delay ?? agent.minDelay, 0, 3600) }];
+			const route = matchRoute(state.settings, command.task, command);
+			run.queue = [...run.queue, { task: command.task, delaySec: clamp(command.delay ?? agent.minDelay, 0, 3600), ...route }];
 			queued += 1;
-			addLog(run, 'cmd', `next: ${truncate(command.task, 90)}`);
+			addLog(run, 'cmd', `next: ${truncate(command.task, 90)}${route.assign ? ` → ${route.assign}` : ''}`);
 		} else if (command.cmd === 'queue' && Array.isArray(command.tasks)) {
 			for (const task of command.tasks) {
-				run.queue = [...run.queue, { task, delaySec: clamp(command.delay ?? agent.minDelay, 0, 3600) }];
+				const route = matchRoute(state.settings, task, command);
+				run.queue = [...run.queue, { task, delaySec: clamp(command.delay ?? agent.minDelay, 0, 3600), ...route }];
 				queued += 1;
 			}
 			addLog(run, 'cmd', `queue: ${command.tasks.length} задач`);
@@ -423,18 +510,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 			const found = resolveBinding(state, message.url, '');
 			if (!found) return { binding: null, project: null };
 			const bindings = state.bindings[found.project.id] ?? [];
-			const updated = bindings.map((binding) =>
-				binding.id === found.binding.id ? { ...binding, title: message.title || binding.title, lastSeenAt: Date.now() } : binding
-			);
-			await write({ bindings: { ...state.bindings, [found.project.id]: updated } });
+			const freshTitle = message.title || found.binding.title;
+			const stale = !found.binding.lastSeenAt || Date.now() - found.binding.lastSeenAt > 60000;
+			const needsWrite = stale || freshTitle !== found.binding.title;
+			let current = found.binding;
+			if (needsWrite) {
+				const updated = bindings.map((binding) =>
+					binding.id === found.binding.id ? { ...binding, title: freshTitle, lastSeenAt: Date.now() } : binding
+				);
+				await write({ bindings: { ...state.bindings, [found.project.id]: updated } });
+				current = { ...found.binding, title: freshTitle, lastSeenAt: Date.now() };
+			}
 			return {
 				projectId: found.project.id,
 				project: { id: found.project.id, name: found.project.name },
-				binding: found.binding
+				binding: current
 			};
 		}
 		if (message?.type === 'content:assistant') {
 			return handleAssistant(sender, message);
+		}
+		if (message?.type === 'picker:result') {
+			const state = await read();
+			const list = state.bindings?.[message.projectId] ?? [];
+			const updated = list.map((item) =>
+				item.id === message.bindingId
+					? { ...item, selectors: { ...normalizeSelectors(item.selectors), [message.field]: String(message.selector ?? '') }, lastSeenAt: Date.now() }
+					: item
+			);
+			await write({ bindings: { ...state.bindings, [message.projectId]: updated } });
+			return { ok: true };
 		}
 		if (message?.type === 'ui:action') {
 			const { action, projectId } = message;
@@ -443,6 +548,42 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 			if (action === 'run:resume') return resumeRun(projectId);
 			if (action === 'run:stop') return stopRun(projectId);
 			if (action === 'task:send') return sendManual(projectId, String(message.text ?? ''));
+			if (action === 'picker:start') {
+				const state = await read();
+				const binding = (state.bindings[projectId] ?? []).find((item) => item.id === message.bindingId);
+				if (!binding) return { ok: false, error: 'Привязка не найдена' };
+				const sent = await sendToBindingTab(binding, {
+					type: 'content:pick',
+					projectId,
+					bindingId: binding.id,
+					field: message.field
+				});
+				if (!sent.ok) return { ok: false, error: sent.error };
+				return { ok: true };
+			}
+			if (action === 'picker:cancel') {
+				const state = await read();
+				const bindings = Object.values(state.bindings ?? {}).flat();
+				await Promise.all(bindings.map((binding) => sendToBindingTab(binding, { type: 'content:pick-cancel' })));
+				return { ok: true };
+			}
+			if (action === 'history:count' || action === 'history:trim') {
+				const state = await read();
+				const binding = (state.bindings[projectId] ?? []).find((item) => item.id === message.bindingId);
+				if (!binding) return { ok: false, error: 'Привязка не найдена' };
+				const sent = await sendToBindingTab(binding, {
+					type: 'content:history',
+					op: action === 'history:trim' ? 'trim' : 'count',
+					keep: message.keep
+				});
+				if (!sent.ok) return { ok: false, error: sent.error };
+				return { ok: Boolean(sent.response?.ok), ...sent.response };
+			}
+			if (action === 'panel:close') {
+				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:panel-close' }).catch(() => {});
+				return { ok: true };
+			}
 			if (action === 'binding:test') {
 				const state = await read();
 				const binding = (state.bindings[projectId] ?? []).find((item) => item.id === message.bindingId);
@@ -482,5 +623,31 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
 chrome.runtime.onStartup.addListener(() => {
 	pumpAll();
+	read()
+		.then((state) => applyLayout(state.settings))
+		.catch(() => {});
+});
+
+chrome.runtime.onInstalled.addListener(() => {
+	read()
+		.then((state) => applyLayout(state.settings))
+		.catch(() => {});
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+	if (area !== 'local' || !changes.settings) return;
+	applyLayout(changes.settings.newValue).catch(() => {});
+});
+
+// В режиме встраиваемой панели клик по иконке расширения открывает/скрывает панель на странице
+chrome.action.onClicked.addListener((tab) => {
+	serial(async () => {
+		const state = await read();
+		const layout = normalizeLayout(state.settings?.layout);
+		if (layout.mode !== 'embedded') return;
+		const settings = { ...(state.settings ?? {}), layout: { ...layout, panelOpen: !layout.panelOpen } };
+		await write({ settings });
+		if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});
+	}).catch(() => {});
 });
 
