@@ -970,3 +970,22 @@ body,
 		padding: 5px 8px;
 	}
 }
+
+/* ---------- вкладки режима окна в шапке ---------- */
+.mode-tabs {
+	flex: none;
+	gap: 2px;
+}
+
+.top {
+	gap: var(--sp-2);
+}
+
+.top > .brand {
+	flex: 1 1 auto;
+}
+
+/* поверхность «боковая колонка браузера» (chrome.sidePanel) */
+html[data-surface='side'] body {
+	min-height: 100vh;
+}
