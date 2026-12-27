@@ -979,3 +979,37 @@ body,
 html[data-surface='side'] body {
 	min-height: 100vh;
 }
+
+/* в колонке своя шапка у нативной панели — нашу шапку скрываем, кнопки (меню и возврат на страницу) оставляем плавать в углу */
+html[data-surface='side'] .top {
+	position: fixed;
+	top: 4px;
+	right: 4px;
+	left: auto;
+	gap: 0;
+	padding: 0;
+	background: transparent;
+	border-bottom: 0;
+	z-index: 40;
+}
+
+html[data-surface='side'] .top > .brand {
+	display: none;
+}
+
+html[data-surface='side'] .head-actions {
+	background: var(--c-surface);
+	border: 1px solid var(--c-border);
+	border-radius: var(--r-md);
+	box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.12));
+	padding: 2px;
+}
+
+html[data-surface='side'] .menu-panel {
+	right: 0;
+	top: calc(100% + 4px);
+}
+
+html[data-surface='side'] .content {
+	padding-top: 44px;
+}

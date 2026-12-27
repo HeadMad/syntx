@@ -664,10 +664,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 				const side = layout.snapped ?? layout.side;
 				const settings = {
 					...(state.settings ?? {}),
+					// deferred — колонка ждёт клика по иконке расширения: помним, что панель ещё не открыта
+					sidePanelPending: message.deferred === true,
 					layout: { ...layout, mode: 'sidebar', side, snapped: side, docked: true, panelOpen: false }
 				};
 				await write({ settings });
 				if (tabId) await chrome.tabs.sendMessage(tabId, { type: 'content:refresh' }).catch(() => {});
+				return { ok: true };
+			}
+			if (action === 'panel:ready') {
+				// панель загрузилась — она открыта; снимаем ожидание и гарантируем, что на страницах окна-наплыва нет
+				const state = await read();
+				const layout = normalizeLayout(state.settings?.layout);
+				const settings = {
+					...(state.settings ?? {}),
+					sidePanelPending: false,
+					layout: { ...layout, panelOpen: layout.docked ? false : layout.panelOpen }
+				};
+				await write({ settings });
+				if (layout.docked) {
+					const tabs = await chrome.tabs.query({});
+					await Promise.all(tabs.map((tab) => (tab.id ? chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {}) : null)));
+				}
 				return { ok: true };
 			}
 			if (action === 'panel:undock') {
@@ -746,9 +764,29 @@ chrome.action.onClicked.addListener((tab) => {
 	serial(async () => {
 		const state = await read();
 		const layout = normalizeLayout(state.settings?.layout);
-		// режим боковой колонки: клик по иконке — это жест пользователя, им колонка открывается гарантированно
+		// режим боковой колонки браузера
 		if (layout.docked) {
-			if (tab?.windowId) await chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+			if (state.settings?.sidePanelPending === true) {
+				// колонка ждёт жеста: клик по иконке открывает её
+				if (tab?.windowId) await chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+				await write({ settings: { ...(state.settings ?? {}), sidePanelPending: false } });
+				return;
+			}
+			// колонка открыта: клик по иконке возвращает окно-наплыв на страницу
+			const side = layout.snapped ?? layout.side;
+			const next = normalizeLayout({
+				...layout,
+				mode: 'sidebar',
+				side,
+				snapped: side,
+				docked: false,
+				panelOpen: true
+			});
+			await write({
+				settings: { ...(state.settings ?? {}), sidePanelPending: false, layout: next }
+			});
+			await closeSidePanel({ tab });
+			if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});
 			return;
 		}
 		const settings = { ...(state.settings ?? {}), layout: { ...layout, panelOpen: !layout.panelOpen } };

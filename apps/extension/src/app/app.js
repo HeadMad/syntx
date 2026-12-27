@@ -269,7 +269,7 @@ function renderHeader() {
 			: `<button class="btn ghost icon ${dockActive ? 'active' : ''}" data-action="panel-dock"
 				aria-pressed="${dockActive ? 'true' : 'false'}"
 				title="${dockTitle}">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`;
-	const closeTitle = IS_EMBEDDED ? 'Закрыть окно' : 'Закрыть боковую колонку';
+	const closeTitle = 'Закрыть окно';
 
 	return `
 		<header class="top">
@@ -283,7 +283,7 @@ function renderHeader() {
 			<div class="head-actions">
 				${dockBtn}
 				<button class="btn ghost icon ${menuOpen ? 'active' : ''}" data-action="toggle-menu" aria-haspopup="menu" aria-expanded="${menuOpen}" title="Меню">${icon('more_vert', 20)}</button>
-				<button class="btn ghost icon" data-action="panel-close" title="${closeTitle}">${icon('close', 20)}</button>
+				${IS_EMBEDDED ? `<button class="btn ghost icon" data-action="panel-close" title="${closeTitle}">${icon('close', 20)}</button>` : ''}
 			</div>
 			${menu}
 		</header>`;
@@ -1055,4 +1055,6 @@ setInterval(() => {
 (async () => {
 	await loadCatalog();
 	await load();
+	// колонка браузера открылась: сообщаем фону — он уберёт окно-наплыв со страницы
+	if (!IS_EMBEDDED) await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:ready' }).catch(() => null);
 })();

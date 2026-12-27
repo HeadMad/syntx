@@ -900,6 +900,8 @@
 	}
 
 	async function hello() {
+		// layout берём из storage: фон меняет режим (колонка браузера / наплыв) и шлёт content:refresh
+		await loadSettings();
 		await refreshBinding();
 		applyBindingState();
 	}
