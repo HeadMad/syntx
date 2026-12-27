@@ -1052,9 +1052,43 @@ setInterval(() => {
 	load();
 }, 2500);
 
+// ---------- связь с фоном: пока порт открыт, панель колонки жива ----------
+// Фон по нему знает: панель открыта → окно живёт в колонке, на странице наплыва нет.
+let panelPort = null;
+let panelUnloading = false;
+
+function connectPanelPort() {
+	if (IS_EMBEDDED) return;
+	try {
+		panelPort = chrome.runtime.connect({ name: 'syntx-sidepanel' });
+		panelPort.onDisconnect.addListener(() => {
+			panelPort = null;
+			if (panelUnloading) return;
+			// фоновый движок перезапустился — переподключаемся, страница ещё жива
+			setTimeout(() => {
+				if (!panelPort && !panelUnloading) connectPanelPort();
+			}, 500);
+		});
+	} catch {
+		panelPort = null;
+	}
+}
+
+window.addEventListener('pagehide', () => {
+	panelUnloading = true;
+	try {
+		panelPort?.disconnect();
+	} catch {
+		/* ignore */
+	}
+});
+
 (async () => {
 	await loadCatalog();
 	await load();
-	// колонка браузера открылась: сообщаем фону — он уберёт окно-наплыв со страницы
-	if (!IS_EMBEDDED) await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:ready' }).catch(() => null);
+	if (!IS_EMBEDDED) {
+		// колонка браузера открылась: порт + сигнал фону — он уберёт окно-наплыв со страницы
+		connectPanelPort();
+		await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:ready' }).catch(() => null);
+	}
 })();

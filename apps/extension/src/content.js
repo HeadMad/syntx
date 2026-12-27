@@ -968,10 +968,9 @@
 		if (area !== 'local') return;
 		if (changes.settings) {
 			settings = changes.settings.newValue ?? {};
-			if (!dragState) {
-				layout = normalizeLayout(settings.layout);
-				syncPanel();
-			}
+			// режим мог смениться из колонки браузера / кнопкой на иконке — применяем всегда
+			layout = normalizeLayout(settings.layout);
+			syncPanel();
 		}
 		// селекторы могли изменить в настройках — перечитываем привязку из фона
 		if (changes.bindings) refreshBinding().then(applyBindingState);
@@ -1016,7 +1015,26 @@
 			seen.clear();
 			hello();
 		}
+		reconcileLayout();
 	}, 1500);
+
+	/**
+	 * Самокоррекция: режим окна в storage — истина.
+	 * Если окно уехало в колонку браузера (docked), на странице его не должно быть
+	 * (страховка на случай потерянного сообщения content:refresh или зависшего драга).
+	 */
+	async function reconcileLayout() {
+		try {
+			const stored = await chrome.storage.local.get({ settings: {} });
+			const next = normalizeLayout(stored?.settings?.layout);
+			if (next.panelOpen === layout.panelOpen && next.docked === layout.docked && next.snapped === layout.snapped && next.mode === layout.mode) return;
+			settings = stored.settings ?? {};
+			layout = next;
+			syncPanel();
+		} catch {
+			/* ignore */
+		}
+	}
 
 	loadSettings().then(hello);
 })();
