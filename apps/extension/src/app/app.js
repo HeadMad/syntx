@@ -196,7 +196,7 @@ async function save(patch) {
 
 async function saveSettings(next) {
 	const normalized = normalizeSettings(next);
-	// геометрией и режимом окна (mode/side/snapped/browserDock/x/y/width/height) владеют content.js и фон — берём свежие из storage
+	// геометрией и режимом окна (mode/side/snapped/docked/x/y/width/height) владеет content.js — берём свежие из storage
 	try {
 		const stored = await chrome.storage.local.get({ settings: {} });
 		if (stored?.settings?.layout) normalized.layout = normalizeLayout(stored.settings.layout);
@@ -241,12 +241,10 @@ function renderHeader() {
 	const layoutState = state.settings.layout ?? {};
 	const mode = layoutState.mode === 'sidebar' ? 'sidebar' : 'window';
 	const side = layoutState.side === 'left' ? 'left' : 'right';
-	// окно в колонке браузера: интерфейс живёт в chrome.sidePanel (surface=side), на странице его нет
-	const inColumn = !IS_EMBEDDED;
 	const menu = menuOpen
 		? `<div class="menu-panel" role="menu">
 				<div class="menu-label">Окно расширения</div>
-				<div class="hint menu-hint">По умолчанию — свободное перетаскиваемое окно на странице (за шапку, размер — за грани). Примагнитили к краю — стало сайдбаром-наплывом, в шапке появляется кнопка ${icon('dock_to_right', 14)}: она встраивает окно колонкой в окно браузера. Повторное нажатие возвращает наплыв, а потянули за шапку — снова плавающее окно.</div>
+				<div class="hint menu-hint">По умолчанию — свободное перетаскиваемое окно на странице (за шапку, размер — за грани). Примагнитили к краю — стало сайдбаром-наплывом, в шапке появляется кнопка ${icon('dock_to_right', 14)}: она встраивает окно в макет страницы (страница сжимается, окно не поверх неё). Повторное нажатие возвращает наплыв, а потянули за шапку — снова плавающее окно.</div>
 				<div class="menu-sep"></div>
 				<button class="menu-item" role="menuitem" data-action="open-settings">
 					${icon('settings', 20)}
@@ -260,14 +258,14 @@ function renderHeader() {
 				</button>
 			</div>`
 		: '';
-	// одна кнопка у прилипшего к краю окна (сайдбар-наплыв) и в самой колонке браузера:
-	// включает колонку браузера, повторное нажатие возвращает наплыв поверх страницы
-	const dockActive = inColumn || layoutState.browserDock === true;
+	// одна кнопка у прилипшего к краю окна: встраивает его в макет страницы
+	// (страница сжимается на ширину окна); повторное нажатие возвращает наплыв
+	const dockActive = layoutState.docked === true;
 	const dockBtn =
-		mode === 'sidebar'
+		IS_EMBEDDED && mode === 'sidebar'
 			? `<button class="btn ghost icon ${dockActive ? 'active' : ''}" data-action="panel-dock"
 				aria-pressed="${dockActive ? 'true' : 'false'}"
-				title="${dockActive ? 'Вернуть сайдбаром поверх страницы' : 'Встроить в окно браузера колонкой'}">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`
+				title="${dockActive ? 'Вернуть сайдбаром поверх страницы' : 'Встроить в окно браузера'}">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`
 			: '';
 	const closeTitle = IS_EMBEDDED ? 'Закрыть окно' : 'Закрыть боковую колонку';
 
@@ -770,11 +768,8 @@ document.addEventListener('click', async (event) => {
 		return;
 	}
 	if (action === 'panel-dock') {
-		const layoutState = state.settings.layout ?? {};
-		const dockActive = !IS_EMBEDDED || layoutState.browserDock === true;
-		// активна — возвращаем сайдбар-наплыв на страницу; нет — встраиваем в колонку браузера
-		if (dockActive) runAction('panel:undock', { mode: 'sidebar' }).catch(() => {});
-		else runAction('panel:open-side').catch(() => {});
+		// переключение локальное: content.js сжимает/разжимает страницу и пишет layout.docked
+		postToPanel({ type: 'toggle-dock' });
 		return;
 	}
 	if (action === 'back') {

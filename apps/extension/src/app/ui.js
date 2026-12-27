@@ -31,12 +31,12 @@ export function normalizeUrl(url) {
  * Геометрия: x/y — левый верхний угол в пикселях вьюпорта (null — по умолчанию справа сверху),
  * width/height — размеры плавающего окна, snapped — 'left' | 'right' (прилипло к краю и
  * растянуто на всю высоту), mode — вкладка 'window' | 'sidebar', side — сторона сайдбара,
- * browserDock — окно вынесено в боковую колонку браузера (chrome.sidePanel),
+ * docked — прилипшее окно встроено в макет страницы,
  * panelOpen — открыто ли окно на странице.
  */
 export const MIN_PANEL_W = 320;
 export const MIN_PANEL_H = 360;
-export const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, mode: 'window', side: 'right', snapped: null, browserDock: false, panelOpen: false };
+export const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, mode: 'window', side: 'right', snapped: null, docked: false, panelOpen: false };
 
 const clampNum = (value, min, max) => Math.min(Math.max(value, min), max);
 const toInt = (value, fallback) =>
@@ -63,7 +63,7 @@ export function normalizeLayout(raw) {
 		mode,
 		side,
 		snapped,
-		browserDock: mode === 'sidebar' && layout.browserDock === true,
+		docked: mode === 'sidebar' && Boolean(snapped) && layout.docked === true,
 		panelOpen: legacyMode ? legacyMode === 'embedded' && layout.panelOpen === true : layout.panelOpen === true
 	};
 }

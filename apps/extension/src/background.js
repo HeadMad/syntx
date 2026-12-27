@@ -19,7 +19,7 @@ const toInt = (value, fallback) =>
  * Геометрия и режим отображения:
  * x/y — угол во вьюпорте, width/height — размеры плавающего окна,
  * mode — 'window' (окно на странице) | 'sidebar' (сайдбар), side — сторона сайдбара,
- * snapped — 'left' | 'right' (наплыв к краю), browserDock — окно вынесено в колонку браузера (chrome.sidePanel),
+ * snapped — 'left' | 'right' (наплыв к краю), docked — прилипшее окно встроено в макет страницы,
  * panelOpen — окно на странице открыто.
  */
 function normalizeLayout(raw) {
@@ -43,24 +43,12 @@ function normalizeLayout(raw) {
 		mode,
 		side,
 		snapped,
-		browserDock: mode === 'sidebar' && value.browserDock === true,
+		docked: mode === 'sidebar' && Boolean(snapped) && value.docked === true,
 		panelOpen: legacyMode ? legacyMode === 'embedded' && value.panelOpen === true : value.panelOpen === true
 	};
 }
 
-/** Колонка браузера (chrome.sidePanel): открыть и закрыть для окна/вкладки. */
-async function openSidePanel(sender) {
-	const tab = sender?.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
-	const windowId = tab?.windowId;
-	if (!windowId) return { ok: false, error: 'Окно браузера не найдено' };
-	try {
-		await chrome.sidePanel.open({ windowId });
-	} catch (error) {
-		return { ok: false, error: String(error?.message ?? 'Не удалось открыть боковую колонку браузера') };
-	}
-	return { ok: true, tabId: tab.id ?? null };
-}
-
+/** Закрыть колонку браузера (chrome.sidePanel), если она была открыта вручную. */
 async function closeSidePanel(sender) {
 	const tab = sender?.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
 	try {
@@ -644,38 +632,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:panel-close' }).catch(() => {});
 				return { ok: true };
 			}
-			if (action === 'panel:open-side') {
-				// окно уходит в боковую колонку браузера (chrome.sidePanel), на странице его не остаётся
-				const opened = await openSidePanel(sender);
-				if (!opened.ok) return opened;
-				const state = await read();
-				const layout = normalizeLayout(state.settings?.layout);
-				const settings = {
-					...(state.settings ?? {}),
-					layout: { ...layout, mode: 'sidebar', side: layout.snapped ?? layout.side, snapped: layout.snapped ?? layout.side, browserDock: true, panelOpen: false }
-				};
-				await write({ settings });
-				if (opened.tabId) await chrome.tabs.sendMessage(opened.tabId, { type: 'content:refresh' }).catch(() => {});
-				return { ok: true };
-			}
-			if (action === 'panel:undock') {
-				// из колонки браузера обратно на страницу: вкладка «Окно» или «Сайдбар»
-				const mode = message.mode === 'sidebar' ? 'sidebar' : 'window';
-				const state = await read();
-				const layout = normalizeLayout(state.settings?.layout);
-				const next = normalizeLayout({
-					...layout,
-					mode,
-					snapped: mode === 'sidebar' ? layout.side : null,
-					browserDock: false,
-					panelOpen: true
-				});
-				await write({ settings: { ...(state.settings ?? {}), layout: next } });
-				await closeSidePanel(sender);
-				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
-				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});
-				return { ok: true };
-			}
 			if (action === 'panel:close-side') {
 				const state = await read();
 				const layout = normalizeLayout(state.settings?.layout);
@@ -734,10 +690,6 @@ chrome.action.onClicked.addListener((tab) => {
 	serial(async () => {
 		const state = await read();
 		const layout = normalizeLayout(state.settings?.layout);
-		if (layout.browserDock) {
-			if (tab?.windowId) await chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
-			return;
-		}
 		const settings = { ...(state.settings ?? {}), layout: { ...layout, panelOpen: !layout.panelOpen } };
 		await write({ settings });
 		if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});

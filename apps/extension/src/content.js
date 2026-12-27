@@ -18,7 +18,7 @@
 	const BADGE_ID = 'syntx-agent-badge';
 	const PANEL_ID = 'syntx-agent-panel';
 	const PICKER_OUTLINE_ID = 'syntx-picker-outline';
-	const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, mode: 'window', side: 'right', snapped: null, browserDock: false, panelOpen: false };
+	const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, mode: 'window', side: 'right', snapped: null, docked: false, panelOpen: false };
 	const MIN_PANEL_W = 320;
 	const MIN_PANEL_H = 360;
 	const SNAP_ZONE = 28; // px от левого/правого края — зона прилипания
@@ -40,7 +40,7 @@
 	 * x/y — угол во вьюпорте (null — по умолчанию справа сверху), width/height — размеры плавающего окна;
 	 * mode — вкладка: 'window' (свободно перемещаемое окно на странице) | 'sidebar' (прилипшее к краю);
 	 * side — сторона для сайдбара, snapped — 'left' | 'right' (наплыв поверх страницы на всю высоту);
-	 * browserDock — окно вынесено в боковую колонку браузера (chrome.sidePanel), на странице его нет.
+	 * docked — прилипшее окно встроено в макет страницы (страница сжимается на его ширину, окно не поверх неё).
 	 */
 	function normalizeLayout(raw) {
 		const value = raw && typeof raw === 'object' ? raw : {};
@@ -63,7 +63,7 @@
 			mode,
 			side,
 			snapped,
-			browserDock: mode === 'sidebar' && value.browserDock === true,
+			docked: mode === 'sidebar' && Boolean(snapped) && value.docked === true,
 			panelOpen: legacyMode ? legacyMode === 'embedded' && value.panelOpen === true : value.panelOpen === true
 		};
 	}
@@ -321,7 +321,22 @@
 		}
 		wrap.dataset.snapped = value.snapped ?? '';
 		wrap.dataset.mode = value.mode ?? 'window';
+		wrap.dataset.docked = value.snapped && value.docked ? '1' : '';
 		wrap.style.borderRadius = value.snapped ? '0px' : '12px';
+		applyPageDock(value);
+	}
+
+	/**
+	 * Встроенный режим: прилипшее к краю окно не наплывает на страницу,
+	 * а встраивается в её макет: страница сжимается на ширину окна.
+	 */
+	function applyPageDock(value) {
+		const root = document.documentElement;
+		root.style.removeProperty('margin-left');
+		root.style.removeProperty('margin-right');
+		if (!value?.snapped || !value.docked) return;
+		const width = Math.round(snapWidth(value));
+		root.style.setProperty(value.snapped === 'right' ? 'margin-right' : 'margin-left', `${width}px`, 'important');
 	}
 
 	const RESIZE_CURSOR = {
@@ -433,8 +448,9 @@
 		dragState = null;
 		showSnapPreview(null);
 		document.getElementById(PANEL_ID)?.remove();
-		layout = normalizeLayout({ ...layout, panelOpen: false });
-		writeLayout({ panelOpen: false });
+		applyPageDock({ snapped: null, docked: false });
+		layout = normalizeLayout({ ...layout, panelOpen: false, docked: false });
+		writeLayout({ panelOpen: false, docked: false });
 	}
 
 	/**
@@ -443,11 +459,22 @@
 	 */
 	function setMode(mode) {
 		const next = mode === 'sidebar' ? 'sidebar' : 'window';
-		layout = normalizeLayout({ ...layout, mode: next, browserDock: false, panelOpen: true });
+		layout = normalizeLayout({ ...layout, mode: next, docked: false, panelOpen: true });
 		syncPanel();
 		const wrap = document.getElementById(PANEL_ID);
 		if (wrap) applyGeometry(wrap, layout);
-		persistLayout({ mode: layout.mode, side: layout.side, snapped: layout.snapped, browserDock: false });
+		persistLayout({ mode: layout.mode, side: layout.side, snapped: layout.snapped, docked: false });
+	}
+
+	/** Кнопка в шапке у прилипшего окна: встроить в макет / вернуть наплывом. */
+	function toggleDock() {
+		const wrap = document.getElementById(PANEL_ID);
+		if (!wrap || !layout.snapped) return false;
+		const docked = !layout.docked;
+		layout = normalizeLayout({ ...layout, docked });
+		applyGeometry(wrap, layout);
+		persistLayout({ docked });
+		return docked;
 	}
 
 	function startDrag(wrap, target, event) {
@@ -474,6 +501,12 @@
 			if (!state.moved) {
 				if (Math.abs(dx) + Math.abs(dy) < 4) return;
 				state.moved = true;
+				// потянули за шапку — окно отрывается от макета: страница возвращает полную ширину
+				if (layout.docked) {
+					layout = normalizeLayout({ ...layout, docked: false });
+					wrap.dataset.docked = '';
+					applyPageDock({ snapped: null, docked: false });
+				}
 			}
 			const vw = window.innerWidth;
 			const vh = window.innerHeight;
@@ -504,10 +537,10 @@
 			showSnapPreview(null);
 			// примагнитили к краю — сайдбар-наплыв
 			if (state.side) {
-				const snap = { ...layout, mode: 'sidebar', side: state.side, snapped: state.side, browserDock: false };
+				const snap = { ...layout, mode: 'sidebar', side: state.side, snapped: state.side, docked: false };
 				layout = normalizeLayout(snap);
 				applyGeometry(wrap, layout);
-				persistLayout({ mode: 'sidebar', side: state.side, snapped: state.side, browserDock: false });
+				persistLayout({ mode: 'sidebar', side: state.side, snapped: state.side, docked: false });
 				return;
 			}
 			if (!state.moved) {
@@ -517,10 +550,10 @@
 			// оторвали от края — снова свободное окно
 			const x = Math.round(parseFloat(wrap.style.left) || 0);
 			const y = Math.round(parseFloat(wrap.style.top) || 0);
-			const floating = { ...layout, mode: 'window', x, y, width: state.width, height: state.height, snapped: null, browserDock: false };
+			const floating = { ...layout, mode: 'window', x, y, width: state.width, height: state.height, snapped: null, docked: false };
 			layout = normalizeLayout(floating);
 			applyGeometry(wrap, layout);
-			persistLayout({ mode: 'window', x, y, width: state.width, height: state.height, snapped: null, browserDock: false });
+			persistLayout({ mode: 'window', x, y, width: state.width, height: state.height, snapped: null, docked: false });
 		};
 		const cleanup = beginPointerSession(target, event, onMove, onEnd);
 	}
@@ -635,8 +668,9 @@
 
 	function syncPanel() {
 		const existing = document.getElementById(PANEL_ID);
-		if (!layout.panelOpen || layout.browserDock) {
+		if (!layout.panelOpen) {
 			existing?.remove();
+			applyPageDock({ snapped: null, docked: false });
 			return;
 		}
 		if (existing) {
@@ -984,6 +1018,10 @@
 		if (!iframe || event.source !== iframe.contentWindow) return;
 		if (data.type === 'close') {
 			closePanel();
+			return;
+		}
+		if (data.type === 'toggle-dock') {
+			toggleDock();
 			return;
 		}
 		if (data.type === 'set-mode') {
