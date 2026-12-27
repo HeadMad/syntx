@@ -130,6 +130,8 @@ function normalizeSettings(raw) {
 		// где живёт окно: 'column' — боковая колонка браузера, 'float' — окно-наплыв на странице.
 		// Это единственный флаг режима: его пишет панель колонки при загрузке и фон по клику на иконку.
 		surface: normalizeSurface(source.surface),
+		// колонка запрошена, но ещё не открылась — её откроет клик по иконке расширения
+		columnPending: source.columnPending === true,
 		layout: normalizeLayout(source.layout),
 		prompts: {
 			common: String(source.prompts?.common ?? ''),
@@ -208,6 +210,7 @@ async function saveSettings(next) {
 		const stored = await chrome.storage.local.get({ settings: {} });
 		if (stored?.settings?.layout) normalized.layout = normalizeLayout(stored.settings.layout);
 		if (stored?.settings?.surface) normalized.surface = normalizeSurface(stored.settings.surface);
+		normalized.columnPending = stored?.settings?.columnPending === true;
 	} catch {
 		/* ignore */
 	}
@@ -701,34 +704,58 @@ function postPanelMetrics() {
 	});
 }
 
+// Окно браузера знаем заранее: chrome.sidePanel.open() должен уйти в том же тике, что и клик.
+let browserWindowId = null;
+
+async function resolveBrowserWindow() {
+	try {
+		const win = await chrome.windows.getCurrent();
+		if (win?.id) browserWindowId = win.id;
+	} catch {
+		/* ignore */
+	}
+}
+
+/** Панель колонки могла быть выключена для вкладки (так её закрывают) — включаем заранее. */
+async function enableColumnForTab() {
+	try {
+		const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+		const tabId = tabs?.[0]?.id;
+		if (tabId) await chrome.sidePanel?.setOptions?.({ tabId, enabled: true });
+	} catch {
+		/* ignore */
+	}
+}
+
 /**
- * Вынести окно в боковую колонку браузера: окно браузера делится на две части,
- * во второй живёт расширение (chrome.sidePanel).
+ * Вынести окно в боковую колонку браузера (chrome.sidePanel): окно браузера делится на две части,
+ * во второй живёт расширение.
  */
 async function openBrowserColumn() {
-	// chrome.sidePanel.open() работает только в ответ на жест пользователя.
-	// Здесь это фрейм расширения — значит жест клика есть и колонка открывается сразу.
-	let opened = false;
-	try {
-		// после возврата на страницу колонка выключена для вкладки (это её и закрывает) — включаем обратно
-		await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:enable' }).catch(() => null);
-		if (chrome.sidePanel?.open && chrome.windows?.getCurrent) {
-			const win = await chrome.windows.getCurrent();
-			if (win?.id) {
-				await chrome.sidePanel.open({ windowId: win.id });
-				opened = true;
-			}
+	// ВАЖНО: между кликом и chrome.sidePanel.open() не должно быть ни одного await —
+	// Chrome разрешает открыть колонку только внутри жеста пользователя.
+	let request = null;
+	if (chrome.sidePanel?.open && browserWindowId) {
+		try {
+			request = chrome.sidePanel.open({ windowId: browserWindowId });
+		} catch {
+			request = null;
 		}
-	} catch {
-		opened = false;
 	}
-	// фон переносит окно в колонку (layout.docked) и убирает окно со страницы
+	let opened = false;
+	if (request) {
+		try {
+			await request;
+			opened = true;
+		} catch {
+			opened = false;
+		}
+	}
+	// жест не дошёл: фон запомнит намерение (окно на странице останется на месте),
+	// а колонку откроет клик по иконке расширения — там жест есть всегда.
 	const res = await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:open-side', opened }).catch(() => null);
-	if (res?.ok === false) {
-		// жест не дошёл до браузера — включаем режим колонки: она откроется кликом по иконке расширения
-		await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:open-side', deferred: true }).catch(() => null);
-		flash('Колонка откроется по клику на иконку расширения');
-	}
+	if (res?.ok === false) flash(res.error || 'Не удалось открыть колонку');
+	if (res?.pending) flash('Колонка откроется по клику на иконку расширения');
 }
 
 async function runAction(action, extra = {}) {
@@ -1135,6 +1162,7 @@ async function claimColumn(force = false) {
 		const stored = await chrome.storage.local.get({ settings: {} });
 		const settings = { ...(stored.settings ?? {}) };
 		settings.surface = 'column';
+		settings.columnPending = false;
 		settings.layout = normalizeLayout({ ...normalizeLayout(settings.layout), mode: 'sidebar', docked: true, panelOpen: false });
 		await chrome.storage.local.set({ settings, panelPingAt: Date.now() });
 	} catch {
@@ -1158,6 +1186,12 @@ async function pingColumn() {
 	await loadCatalog();
 	if (!IS_EMBEDDED) await claimColumn();
 	await load();
+	if (IS_EMBEDDED) {
+		// окно на странице: к моменту клика по кнопке «в колонку» уже
+		// знаем окно браузера и панель включена для вкладки (чтобы не делать await перед open)
+		resolveBrowserWindow();
+		enableColumnForTab();
+	}
 	if (!IS_EMBEDDED) {
 		// порт — чтобы фон знал, что панель жива; режим к этому моменту уже в storage
 		connectPanelPort();
