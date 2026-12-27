@@ -26,15 +26,32 @@ export function normalizeUrl(url) {
 	}
 }
 
-export const DEFAULT_LAYOUT = { mode: 'popup', side: 'right', width: 380, panelOpen: true };
+/**
+ * Окно расширения одно — плавающее окно прямо на странице (iframe в content script).
+ * Геометрия: x/y — левый верхний угол в пикселях вьюпорта (null — по умолчанию справа сверху),
+ * width/height — размеры плавающего окна, snapped — 'left' | 'right' (прилипло к краю и
+ * растянуто на всю высоту), panelOpen — открыто ли окно.
+ */
+export const MIN_PANEL_W = 320;
+export const MIN_PANEL_H = 360;
+export const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, snapped: null, panelOpen: false };
+
+const clampNum = (value, min, max) => Math.min(Math.max(value, min), max);
+const toInt = (value, fallback) =>
+	value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? fallback : Math.round(Number(value));
 
 export function normalizeLayout(raw) {
 	const layout = raw && typeof raw === 'object' ? raw : {};
+	const legacy = !('snapped' in layout) && ['popup', 'side', 'embedded'].includes(layout.mode);
+	let snapped = layout.snapped === 'left' || layout.snapped === 'right' ? layout.snapped : null;
+	if (legacy && layout.mode === 'embedded' && (layout.side === 'left' || layout.side === 'right')) snapped = layout.side;
 	return {
-		mode: ['popup', 'side', 'embedded'].includes(layout.mode) ? layout.mode : 'popup',
-		side: layout.side === 'left' ? 'left' : 'right',
-		width: Math.min(900, Math.max(300, Number(layout.width) || DEFAULT_LAYOUT.width)),
-		panelOpen: layout.panelOpen !== false
+		x: toInt(layout.x, null),
+		y: toInt(layout.y, null),
+		width: clampNum(toInt(layout.width, legacy && layout.mode === 'popup' ? 400 : DEFAULT_LAYOUT.width), MIN_PANEL_W, 1600),
+		height: clampNum(toInt(layout.height, DEFAULT_LAYOUT.height), MIN_PANEL_H, 4000),
+		snapped,
+		panelOpen: legacy ? layout.mode === 'embedded' && layout.panelOpen === true : layout.panelOpen === true
 	};
 }
 

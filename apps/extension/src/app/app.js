@@ -166,8 +166,8 @@ function seedModels() {
 }
 
 function applySurface() {
-	const surface = IS_EMBEDDED ? 'embedded' : state.settings.layout.mode === 'popup' ? 'popup' : 'side';
-	document.documentElement.dataset.surface = surface;
+	// Отображение расширения одно — окно на странице (ифрейм, которым управляет content.js)
+	document.documentElement.dataset.surface = 'embedded';
 	document.documentElement.dataset.theme = state.settings.theme;
 }
 
@@ -229,32 +229,11 @@ function currentSettingsProjectId() {
 
 // ---------- шапка и меню ----------
 function renderHeader() {
-	const layout = state.settings.layout;
 	const theme = state.settings.theme;
-	const modeBtn = (mode, iconName, title) => `
-		<button class="seg-btn ${layout.mode === mode ? 'active' : ''}" role="tab" aria-selected="${layout.mode === mode}"
-			data-action="layout-mode" data-mode="${mode}" title="${esc(title)}">${icon(iconName, 20)}</button>`;
 	const menu = menuOpen
 		? `<div class="menu-panel" role="menu">
-				<div class="menu-label">Расположение интерфейса</div>
-				<div class="seg" role="tablist" aria-label="Расположение">
-					${modeBtn('popup', 'open_in_new', 'Всплывающее окно (popup)')}
-					${modeBtn('side', 'view_sidebar', 'Боковая колонка браузера')}
-					${modeBtn('embedded', 'picture_in_picture_alt', 'Встроить в страницу')}
-				</div>
-				${
-					layout.mode === 'embedded'
-						? `<div class="menu-label">Сторона панели и ширина</div>
-							<div class="menu-inline">
-								<div class="seg" role="tablist" aria-label="Сторона панели">
-									<button class="seg-btn ${layout.side === 'left' ? 'active' : ''}" role="tab" data-action="layout-side" data-side="left" title="Слева">${icon('dock_to_left', 20)}</button>
-									<button class="seg-btn ${layout.side === 'right' ? 'active' : ''}" role="tab" data-action="layout-side" data-side="right" title="Справа">${icon('dock_to_right', 20)}</button>
-								</div>
-								<span class="hint" id="layout-width-val">${layout.width}px</span>
-							</div>
-							<input class="range" type="range" min="300" max="860" step="10" value="${layout.width}" data-field="layout.width" aria-label="Ширина панели" />`
-						: ''
-				}
+				<div class="menu-label">Окно расширения</div>
+				<div class="hint menu-hint">Перетаскивайте окно за шапку · размер — за любую грань или угол. У левого или правого края окно прилипает и становится боковой панелью на всю высоту.</div>
 				<div class="menu-sep"></div>
 				<button class="menu-item" role="menuitemcheckbox" aria-checked="${theme === 'dark'}" data-action="toggle-theme">
 					${icon(theme === 'dark' ? 'dark_mode' : 'light_mode', 20)}
@@ -275,7 +254,7 @@ function renderHeader() {
 			</div>
 			<div class="head-actions">
 				<button class="btn ghost icon ${view.name === 'settings' ? 'active' : ''}" data-action="open-settings" title="Настройки">${icon('settings', 20)}</button>
-				${IS_EMBEDDED ? `<button class="btn ghost icon" data-action="panel-close" title="Свернуть панель">${icon('close', 20)}</button>` : ''}
+				${IS_EMBEDDED ? `<button class="btn ghost icon" data-action="panel-close" title="Свернуть окно">${icon('close', 20)}</button>` : ''}
 				<button class="btn ghost icon ${menuOpen ? 'active' : ''}" data-action="toggle-menu" aria-haspopup="menu" aria-expanded="${menuOpen}" title="Меню">${icon('more_vert', 20)}</button>
 			</div>
 			${menu}
@@ -621,14 +600,6 @@ async function sendSettingsProjectText(text) {
 	if (result?.ok) flash('Отправлено в чат');
 }
 
-async function setLayout(patch) {
-	const layout = { ...state.settings.layout, ...patch };
-	if (patch.mode) layout.panelOpen = true;
-	await patchSettings((s) => {
-		s.layout = layout;
-	});
-}
-
 // ---------- события ----------
 document.addEventListener('click', async (event) => {
 	const target = event.target.closest('[data-action]');
@@ -667,23 +638,6 @@ document.addEventListener('click', async (event) => {
 	if (action === 'settings-tab') {
 		settingsTab = target.dataset.tab;
 		render();
-		return;
-	}
-	if (action === 'layout-mode') {
-		const mode = target.dataset.mode;
-		await setLayout({ mode });
-		if (mode === 'side') {
-			try {
-				const win = await chrome.windows.getLastFocused();
-				chrome.sidePanel.open({ windowId: win.id }).catch(() => {});
-			} catch {
-				/* панель откроется по клику на иконку */
-			}
-		}
-		return;
-	}
-	if (action === 'layout-side') {
-		await setLayout({ side: target.dataset.side });
 		return;
 	}
 	if (action === 'toggle-theme') {
@@ -880,11 +834,6 @@ document.addEventListener('change', async (event) => {
 		render();
 		return;
 	}
-	if (field === 'layout.width') {
-		const width = Math.min(900, Math.max(300, Number(input.value) || 380));
-		await setLayout({ width });
-		return;
-	}
 	if (field === 'project.name') {
 		await patchProject(projectId, { name: input.value.trim() || 'Новый проект' });
 		return;
@@ -936,10 +885,6 @@ document.addEventListener('change', async (event) => {
 document.addEventListener('input', (event) => {
 	const input = event.target;
 	if (input.id === 'first-task') firstTask = input.value;
-	if (input.dataset?.field === 'layout.width') {
-		const label = document.getElementById('layout-width-val');
-		if (label) label.textContent = `${input.value}px`;
-	}
 });
 
 chrome.storage.onChanged.addListener((_changes, area) => {

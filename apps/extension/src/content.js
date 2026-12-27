@@ -5,8 +5,10 @@
  * — пикер элемента (подсветка аутлайном, клик → CSS-селектор);
  * — контроль переписки (подсчёт и удаление лишних сообщений из DOM);
  * — переключение модели на странице (best-effort по селекторам);
- * — встраиваемая боковая панель расширения (iframe) с регулировкой ширины.
- * Ничего не делает, пока страница не привязана к проекту.
+ * — единственное отображение расширения — плавающее окно (ифрейм) на странице:
+ *   перетаскивается за шапку, меняет размер курсором за грани/углы,
+ *   у левого/правого края прилипает и растягивается на всю высоту (как окна в Windows).
+ * Остальная часть (чтение ответов, ввод задач) работает только на странице, привязанной к проекту.
  */
 (() => {
 	if (window.top !== window) return;
@@ -16,25 +18,49 @@
 	const BADGE_ID = 'syntx-agent-badge';
 	const PANEL_ID = 'syntx-agent-panel';
 	const PICKER_OUTLINE_ID = 'syntx-picker-outline';
-	const DEFAULT_LAYOUT = { mode: 'popup', side: 'right', width: 380, panelOpen: true };
+	const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, snapped: null, panelOpen: false };
+	const MIN_PANEL_W = 320;
+	const MIN_PANEL_H = 360;
+	const SNAP_ZONE = 28; // px от левого/правого края — зона прилипания
+	const DRAG_HEADER_H = 54; // высота шапки iframe, за которую тянем окно
+	const DRAG_HEADER_RIGHT = 112; // справа в шапке — кнопки, их не перекрываем
 
 	let binding = null;
 	let project = null;
 	let settings = null;
+	let layout = normalizeLayout(null);
 	let observer = null;
 	let scanTimer = null;
 	let lastHref = location.href;
 	let picker = null;
 	const seen = new Set();
 
+	/**
+	 * Геометрия окна: x/y — угол во вьюпорте (null — по умолчанию справа сверху),
+	 * width/height — размеры плавающего окна, snapped — 'left' | 'right' (прилипло к краю, на всю высоту).
+	 */
 	function normalizeLayout(raw) {
-		const layout = raw && typeof raw === 'object' ? raw : {};
+		const value = raw && typeof raw === 'object' ? raw : {};
+		const legacy = !('snapped' in value) && ['popup', 'side', 'embedded'].includes(value.mode);
+		let snapped = value.snapped === 'left' || value.snapped === 'right' ? value.snapped : null;
+		if (legacy && value.mode === 'embedded' && (value.side === 'left' || value.side === 'right')) snapped = value.side;
 		return {
-			mode: ['popup', 'side', 'embedded'].includes(layout.mode) ? layout.mode : 'popup',
-			side: layout.side === 'left' ? 'left' : 'right',
-			width: Math.min(900, Math.max(300, Number(layout.width) || DEFAULT_LAYOUT.width)),
-			panelOpen: layout.panelOpen !== false
+			x: toInt(value.x, null),
+			y: toInt(value.y, null),
+			width: clampNum(toInt(value.width, legacy && value.mode === 'popup' ? 400 : DEFAULT_LAYOUT.width), MIN_PANEL_W, 1600),
+			height: clampNum(toInt(value.height, DEFAULT_LAYOUT.height), MIN_PANEL_H, 4000),
+			snapped,
+			panelOpen: legacy ? value.mode === 'embedded' && value.panelOpen === true : value.panelOpen === true
 		};
+	}
+
+	function clampNum(value, min, max) {
+		return Math.min(Math.max(value, min), max);
+	}
+
+	function toInt(value, fallback) {
+		if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return fallback;
+		return Math.round(Number(value));
 	}
 
 	// ---------- общие утилиты ----------
@@ -220,89 +246,349 @@
 		document.getElementById(BADGE_ID)?.remove();
 	}
 
-	// ---------- встраиваемая панель ----------
-	function applyPanelGeometry(wrap, layout) {
-		wrap.style.width = `${layout.width}px`;
-		wrap.style.left = layout.side === 'left' ? '0' : 'auto';
-		wrap.style.right = layout.side === 'right' ? '0' : 'auto';
-		wrap.style.borderLeft = layout.side === 'right' ? '1px solid rgba(31,35,40,.18)' : 'none';
-		wrap.style.borderRight = layout.side === 'left' ? '1px solid rgba(31,35,40,.18)' : 'none';
-		const handle = wrap.querySelector('[data-syntx-handle]');
-		if (handle) {
-			handle.style.left = layout.side === 'right' ? '0' : 'auto';
-			handle.style.right = layout.side === 'left' ? '0' : 'auto';
-		}
-		wrap.dataset.side = layout.side;
+	// ---------- плавающее окно расширения ----------
+	// Единственное отображение: окно на странице. Тянется за шапку, размер меняется курсором
+	// за любую грань или угол, у левого/правого края прилипает и растягивается на всю высоту.
+	function panelSize(value) {
+		const vw = window.innerWidth;
+		const vh = window.innerHeight;
+		return {
+			width: clampNum(value.width, MIN_PANEL_W, Math.max(MIN_PANEL_W, vw - 16)),
+			height: clampNum(value.height, MIN_PANEL_H, Math.max(MIN_PANEL_H, vh - 16))
+		};
 	}
 
-	async function savePanelWidth(width) {
+	function snapWidth(value) {
+		const vw = window.innerWidth;
+		const max = Math.max(MIN_PANEL_W, Math.min(900, Math.round(vw * 0.6)));
+		return clampNum(value.width, MIN_PANEL_W, max);
+	}
+
+	function floatingPosition(value, size) {
+		const vw = window.innerWidth;
+		const vh = window.innerHeight;
+		const maxX = Math.max(0, vw - size.width);
+		const maxY = Math.max(0, vh - 48);
+		return {
+			x: value.x === null ? Math.max(0, vw - size.width - 24) : clampNum(value.x, 0, maxX),
+			y: value.y === null ? Math.min(24, maxY) : clampNum(value.y, 0, maxY)
+		};
+	}
+
+	function applyGeometry(wrap, value) {
+		const handles = wrap.querySelectorAll('[data-syntx-resize]');
+		if (value.snapped) {
+			const inner = value.snapped === 'left' ? 'e' : 'w';
+			wrap.style.left = value.snapped === 'left' ? '0px' : 'auto';
+			wrap.style.right = value.snapped === 'left' ? 'auto' : '0px';
+			wrap.style.top = '0px';
+			wrap.style.width = `${snapWidth(value)}px`;
+			wrap.style.height = '100vh';
+			handles.forEach((handle) => {
+				handle.style.display = handle.dataset.syntxResize === inner ? 'block' : 'none';
+			});
+		} else {
+			const size = panelSize(value);
+			const pos = floatingPosition(value, size);
+			wrap.style.left = `${pos.x}px`;
+			wrap.style.right = 'auto';
+			wrap.style.top = `${pos.y}px`;
+			wrap.style.width = `${size.width}px`;
+			wrap.style.height = `${size.height}px`;
+			handles.forEach((handle) => {
+				handle.style.display = 'block';
+			});
+		}
+		wrap.dataset.snapped = value.snapped ?? '';
+		wrap.style.borderRadius = value.snapped ? '0px' : '12px';
+	}
+
+	const RESIZE_CURSOR = {
+		n: 'ns-resize',
+		s: 'ns-resize',
+		e: 'ew-resize',
+		w: 'ew-resize',
+		nw: 'nwse-resize',
+		se: 'nwse-resize',
+		ne: 'nesw-resize',
+		sw: 'nesw-resize'
+	};
+
+	function handleStyle(dir) {
+		const parts = [];
+		if (dir.includes('n')) parts.push('top:0');
+		if (dir.includes('s')) parts.push('bottom:0');
+		if (dir.includes('e')) parts.push('right:0');
+		if (dir.includes('w')) parts.push('left:0');
+		if (dir === 'n' || dir === 's') parts.push('left:14px', 'right:14px', 'height:6px');
+		else if (dir === 'e' || dir === 'w') parts.push('top:14px', 'bottom:14px', 'width:6px');
+		else parts.push('width:14px', 'height:14px');
+		parts.push(`cursor:${RESIZE_CURSOR[dir]}`, 'background:transparent', 'touch-action:none');
+		return parts.join(';');
+	}
+
+	let dragState = null;
+	let preview = null;
+	let saveTimer = null;
+
+	function snapPreview() {
+		if (!preview) {
+			preview = document.createElement('div');
+			preview.id = 'syntx-snap-preview';
+			preview.style.cssText = [
+				'position:fixed', 'z-index:2147482990', 'top:0', 'height:100vh', 'display:none',
+				'box-sizing:border-box', 'pointer-events:none', 'border-radius:12px',
+				'background:rgba(31,136,61,.12)', 'border:2px solid rgba(31,136,61,.65)'
+			].join(';');
+			document.documentElement.appendChild(preview);
+		}
+		return preview;
+	}
+
+	function showSnapPreview(side) {
+		const el = snapPreview();
+		if (!side) {
+			el.style.display = 'none';
+			return;
+		}
+		el.style.display = 'block';
+		el.style.width = `${snapWidth(layout)}px`;
+		el.style.left = side === 'left' ? '0px' : 'auto';
+		el.style.right = side === 'right' ? '0px' : 'auto';
+	}
+
+	function beginPointerSession(target, event, onMove, onEnd) {
+		event.preventDefault();
+		event.stopPropagation();
+		const pointerId = event.pointerId;
+		const wrap = target.closest(`#${PANEL_ID}`);
+		const iframe = wrap?.querySelector('iframe');
 		try {
-			const stored = await chrome.storage.local.get({ settings: {} });
-			const next = { ...(stored.settings ?? {}) };
-			next.layout = { ...normalizeLayout(next.layout), width };
-			await chrome.storage.local.set({ settings: next });
+			target.setPointerCapture(pointerId);
 		} catch {
 			/* ignore */
 		}
+		if (iframe) iframe.style.pointerEvents = 'none';
+		dragState = { pointerId };
+		const cleanup = () => {
+			try {
+				target.releasePointerCapture(pointerId);
+			} catch {
+				/* ignore */
+			}
+			target.removeEventListener('pointermove', onMove);
+			target.removeEventListener('pointerup', onEnd);
+			target.removeEventListener('pointercancel', onEnd);
+			if (iframe) iframe.style.pointerEvents = '';
+			dragState = null;
+		};
+		target.addEventListener('pointermove', onMove);
+		target.addEventListener('pointerup', onEnd);
+		target.addEventListener('pointercancel', onEnd);
+		return cleanup;
 	}
 
-	function createPanel(layout) {
+	function persistLayout(patch) {
+		layout = normalizeLayout({ ...layout, ...patch, panelOpen: true });
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(async () => {
+			try {
+				const stored = await chrome.storage.local.get({ settings: {} });
+				const next = { ...(stored.settings ?? {}) };
+				next.layout = normalizeLayout({ ...next.layout, ...patch, panelOpen: true });
+				await chrome.storage.local.set({ settings: next });
+			} catch {
+				/* ignore */
+			}
+		}, 60);
+	}
+
+	function startDrag(wrap, target, event) {
+		if (event.button !== 0 || dragState) return;
+		const rect = wrap.getBoundingClientRect();
+		const size = panelSize(layout);
+		const state = {
+			startX: event.clientX,
+			startY: event.clientY,
+			rect,
+			width: size.width,
+			height: size.height,
+			// при отрыве от края окно «берётся» за ту точку, где был курсор
+			offsetX: clampNum((event.clientX - rect.left) / Math.max(1, rect.width), 0.05, 0.95),
+			offsetY: clampNum(event.clientY - rect.top, 0, DRAG_HEADER_H),
+			snapped: layout.snapped,
+			moved: false,
+			side: null
+		};
+		const onMove = (moveEvent) => {
+			if (moveEvent.pointerId !== event.pointerId) return;
+			const dx = moveEvent.clientX - state.startX;
+			const dy = moveEvent.clientY - state.startY;
+			if (!state.moved) {
+				if (Math.abs(dx) + Math.abs(dy) < 4) return;
+				state.moved = true;
+			}
+			const vw = window.innerWidth;
+			const vh = window.innerHeight;
+			let x;
+			let y;
+			if (state.snapped) {
+				x = moveEvent.clientX - state.offsetX * state.width;
+				y = moveEvent.clientY - state.offsetY;
+			} else {
+				x = state.rect.left + dx;
+				y = state.rect.top + dy;
+			}
+			x = clampNum(x, 0, Math.max(0, vw - state.width));
+			y = clampNum(y, 0, Math.max(0, vh - 48));
+			wrap.style.left = `${Math.round(x)}px`;
+			wrap.style.right = 'auto';
+			wrap.style.top = `${Math.round(y)}px`;
+			wrap.style.width = `${state.width}px`;
+			wrap.style.height = `${state.height}px`;
+			wrap.style.borderRadius = '12px';
+			wrap.dataset.snapped = '';
+			state.side = moveEvent.clientX <= SNAP_ZONE ? 'left' : moveEvent.clientX >= vw - SNAP_ZONE ? 'right' : null;
+			showSnapPreview(state.side);
+		};
+		const onEnd = (endEvent) => {
+			if (endEvent.pointerId !== event.pointerId) return;
+			cleanup();
+			showSnapPreview(null);
+			if (state.side) {
+				applyGeometry(wrap, { ...layout, snapped: state.side });
+				persistLayout({ snapped: state.side });
+				return;
+			}
+			if (!state.moved) {
+				applyGeometry(wrap, layout);
+				return;
+			}
+			const x = Math.round(parseFloat(wrap.style.left) || 0);
+			const y = Math.round(parseFloat(wrap.style.top) || 0);
+			applyGeometry(wrap, { ...layout, x, y, width: state.width, height: state.height, snapped: null });
+			persistLayout({ x, y, width: state.width, height: state.height, snapped: null });
+		};
+		const cleanup = beginPointerSession(target, event, onMove, onEnd);
+	}
+
+	function startResize(wrap, target, event, dir) {
+		if (event.button !== 0 || dragState) return;
+		const rect = wrap.getBoundingClientRect();
+		const state = {
+			startX: event.clientX,
+			startY: event.clientY,
+			left: rect.left,
+			top: rect.top,
+			width: rect.width,
+			height: rect.height,
+			snapped: layout.snapped,
+			changed: false
+		};
+		const onMove = (moveEvent) => {
+			if (moveEvent.pointerId !== event.pointerId) return;
+			const dx = moveEvent.clientX - state.startX;
+			const dy = moveEvent.clientY - state.startY;
+			const vw = window.innerWidth;
+			const vh = window.innerHeight;
+			if (state.snapped) {
+				// у прилипшего окна тянется только внутренняя грань — меняется ширина
+				if (dir !== (state.snapped === 'left' ? 'e' : 'w')) return;
+				const maxW = Math.max(MIN_PANEL_W, Math.min(900, Math.round(vw * 0.6)));
+				const width = clampNum(state.width + dx, MIN_PANEL_W, maxW);
+				wrap.style.width = `${Math.round(width)}px`;
+				state.changed = true;
+				return;
+			}
+			let left = state.left;
+			let top = state.top;
+			let width = state.width;
+			let height = state.height;
+			if (dir.includes('e')) width = clampNum(state.width + dx, MIN_PANEL_W, vw - state.left);
+			if (dir.includes('w')) {
+				width = clampNum(state.width - dx, MIN_PANEL_W, state.left + state.width);
+				left = state.left + state.width - width;
+			}
+			if (dir.includes('s')) height = clampNum(state.height + dy, MIN_PANEL_H, vh - state.top);
+			if (dir.includes('n')) {
+				height = clampNum(state.height - dy, MIN_PANEL_H, state.top + state.height);
+				top = state.top + state.height - height;
+			}
+			wrap.style.left = `${Math.round(left)}px`;
+			wrap.style.top = `${Math.round(top)}px`;
+			wrap.style.width = `${Math.round(width)}px`;
+			wrap.style.height = `${Math.round(height)}px`;
+			state.changed = true;
+		};
+		const onEnd = (endEvent) => {
+			if (endEvent.pointerId !== event.pointerId) return;
+			cleanup();
+			if (!state.changed) return;
+			const width = Math.round(parseFloat(wrap.style.width) || layout.width);
+			const height = Math.round(parseFloat(wrap.style.height) || layout.height);
+			if (state.snapped) {
+				applyGeometry(wrap, { ...layout, width });
+				persistLayout({ width });
+				return;
+			}
+			const x = Math.round(parseFloat(wrap.style.left) || 0);
+			const y = Math.round(parseFloat(wrap.style.top) || 0);
+			applyGeometry(wrap, { ...layout, x, y, width, height });
+			persistLayout({ x, y, width, height });
+		};
+		const cleanup = beginPointerSession(target, event, onMove, onEnd);
+	}
+
+	function createPanel() {
 		const wrap = document.createElement('div');
 		wrap.id = PANEL_ID;
 		wrap.style.cssText = [
-			'all:initial', 'position:fixed', 'top:0', 'bottom:0', 'z-index:2147483000',
-			'background:#fff', 'box-shadow:0 0 24px rgba(0,0,0,.22)', 'overflow:hidden',
-			'font-family:system-ui, sans-serif', 'display:block'
+			'all:initial', 'position:fixed', 'z-index:2147483000', 'display:block',
+			'background:#fff', 'overflow:hidden', 'border-radius:12px', 'box-sizing:border-box',
+			'box-shadow:0 18px 60px rgba(0,0,0,.30), 0 0 0 1px rgba(0,0,0,.10)',
+			'font-family:system-ui, sans-serif'
 		].join(';');
-		applyPanelGeometry(wrap, layout);
 
 		const iframe = document.createElement('iframe');
 		iframe.src = chrome.runtime.getURL('src/app/index.html?embedded=1');
 		iframe.title = 'Syntx AI Toolkit';
 		iframe.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#fff';
 
-		const handle = document.createElement('div');
-		handle.dataset.syntxHandle = '1';
-		handle.style.cssText = [
-			'position:absolute', 'top:0', 'bottom:0', 'width:6px', 'cursor:col-resize',
-			'background:transparent', 'z-index:2'
+		// полоса перетаскивания поверх шапки iframe (кнопки справа остаются кликабельными)
+		const drag = document.createElement('div');
+		drag.dataset.syntxDrag = '1';
+		drag.title = 'Перетащить окно';
+		drag.style.cssText = [
+			'position:absolute', 'top:0', 'left:0', `right:${DRAG_HEADER_RIGHT}px`, `height:${DRAG_HEADER_H}px`,
+			'z-index:4', 'cursor:move', 'background:transparent', 'touch-action:none'
 		].join(';');
-		handle.addEventListener('pointerdown', (event) => {
-			event.preventDefault();
-			const startX = event.clientX;
-			const startWidth = wrap.getBoundingClientRect().width;
-			const side = wrap.dataset.side === 'left' ? 'left' : 'right';
-			const onMove = (moveEvent) => {
-				const delta = moveEvent.clientX - startX;
-				const next = Math.round(Math.min(900, Math.max(300, startWidth + (side === 'left' ? delta : -delta))));
-				wrap.style.width = `${next}px`;
-			};
-			const onUp = () => {
-				window.removeEventListener('pointermove', onMove, true);
-				window.removeEventListener('pointerup', onUp, true);
-				savePanelWidth(Math.round(wrap.getBoundingClientRect().width));
-			};
-			window.addEventListener('pointermove', onMove, true);
-			window.addEventListener('pointerup', onUp, true);
-		});
+		drag.addEventListener('pointerdown', (event) => startDrag(wrap, drag, event));
 
-		wrap.append(iframe, handle);
+		wrap.append(iframe, drag);
+
+		for (const dir of ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se']) {
+			const handle = document.createElement('div');
+			handle.dataset.syntxResize = dir;
+			handle.style.cssText = `position:absolute;z-index:5;${handleStyle(dir)}`;
+			handle.addEventListener('pointerdown', (event) => startResize(wrap, handle, event, dir));
+			wrap.appendChild(handle);
+		}
+
+		applyGeometry(wrap, layout);
 		document.documentElement.appendChild(wrap);
 	}
 
 	function syncPanel() {
-		const layout = normalizeLayout(settings?.layout);
-		const want = Boolean(binding) && layout.mode === 'embedded' && layout.panelOpen;
 		const existing = document.getElementById(PANEL_ID);
-		if (!want) {
+		if (!layout.panelOpen) {
 			existing?.remove();
 			return;
 		}
 		if (existing) {
-			applyPanelGeometry(existing, layout);
+			if (!dragState) applyGeometry(existing, layout);
 			return;
 		}
-		createPanel(layout);
+		createPanel();
 	}
 
 	// ---------- пикер элемента ----------
@@ -570,6 +856,7 @@
 		} catch {
 			settings = {};
 		}
+		layout = normalizeLayout(settings?.layout);
 	}
 
 	chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -628,10 +915,20 @@
 		if (area !== 'local') return;
 		if (changes.settings) {
 			settings = changes.settings.newValue ?? {};
-			syncPanel();
+			if (!dragState) {
+				layout = normalizeLayout(settings.layout);
+				syncPanel();
+			}
 		}
 		// селекторы могли изменить в настройках — перечитываем привязку из фона
 		if (changes.bindings) refreshBinding().then(applyBindingState);
+	});
+
+	// при смене размера окна держим окно внутри вьюпорта
+	window.addEventListener('resize', () => {
+		if (dragState) return;
+		const wrap = document.getElementById(PANEL_ID);
+		if (wrap) applyGeometry(wrap, layout);
 	});
 
 	// SPA-переходы: перепроверяем привязку при смене адреса

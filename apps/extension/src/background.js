@@ -8,29 +8,41 @@ import { parseCommands, composeTaskText, DEFAULT_AGENT, MAX_LOG } from './comman
 
 const STORE_DEFAULTS = { projects: [], bindings: {}, runs: {}, settings: { theme: 'light' } };
 const ALARM = 'syntx-pump';
-const POPUP_URL = 'src/app/index.html';
+const MIN_PANEL_W = 320;
+const MIN_PANEL_H = 360;
 
-/** Расположение интерфейса расширения: popup | side | embedded. */
+const clampNum = (value, min, max) => Math.min(Math.max(value, min), max);
+const toInt = (value, fallback) =>
+	value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? fallback : Math.round(Number(value));
+
+/**
+ * Геометрия единственного отображения — плавающего окна на странице:
+ * x/y — угол во вьюпорте, width/height — размеры, snapped — 'left' | 'right' (прилипло к краю), panelOpen — окно открыто.
+ */
 function normalizeLayout(raw) {
-	const layout = raw && typeof raw === 'object' ? raw : {};
+	const value = raw && typeof raw === 'object' ? raw : {};
+	const legacy = !('snapped' in value) && ['popup', 'side', 'embedded'].includes(value.mode);
+	let snapped = value.snapped === 'left' || value.snapped === 'right' ? value.snapped : null;
+	if (legacy && value.mode === 'embedded' && (value.side === 'left' || value.side === 'right')) snapped = value.side;
 	return {
-		mode: ['popup', 'side', 'embedded'].includes(layout.mode) ? layout.mode : 'popup',
-		side: layout.side === 'left' ? 'left' : 'right',
-		width: Math.min(900, Math.max(300, Number(layout.width) || 380)),
-		panelOpen: layout.panelOpen !== false
+		x: toInt(value.x, null),
+		y: toInt(value.y, null),
+		width: clampNum(toInt(value.width, legacy && value.mode === 'popup' ? 400 : 420), MIN_PANEL_W, 1600),
+		height: clampNum(toInt(value.height, 620), MIN_PANEL_H, 4000),
+		snapped,
+		panelOpen: legacy ? value.mode === 'embedded' && value.panelOpen === true : value.panelOpen === true
 	};
 }
 
-/** Применяет выбранное расположение: popup / боковая панель / встраиваемая панель. */
-async function applyLayout(settings) {
-	const layout = normalizeLayout(settings?.layout);
+/** У старых установок мог остаться popup или side panel — выключаем их: остаётся только окно на странице. */
+async function disableLegacySurfaces() {
 	try {
-		await chrome.action.setPopup({ popup: layout.mode === 'popup' ? POPUP_URL : '' });
+		await chrome.action.setPopup({ popup: '' });
 	} catch {
 		/* ignore */
 	}
 	try {
-		await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: layout.mode === 'side' });
+		await chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false });
 	} catch {
 		/* ignore */
 	}
@@ -623,28 +635,18 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
 chrome.runtime.onStartup.addListener(() => {
 	pumpAll();
-	read()
-		.then((state) => applyLayout(state.settings))
-		.catch(() => {});
+	disableLegacySurfaces().catch(() => {});
 });
 
 chrome.runtime.onInstalled.addListener(() => {
-	read()
-		.then((state) => applyLayout(state.settings))
-		.catch(() => {});
+	disableLegacySurfaces().catch(() => {});
 });
 
-chrome.storage.onChanged.addListener((changes, area) => {
-	if (area !== 'local' || !changes.settings) return;
-	applyLayout(changes.settings.newValue).catch(() => {});
-});
-
-// В режиме встраиваемой панели клик по иконке расширения открывает/скрывает панель на странице
+// Клик по иконке расширения открывает/скрывает единственное отображение — плавающее окно на странице
 chrome.action.onClicked.addListener((tab) => {
 	serial(async () => {
 		const state = await read();
 		const layout = normalizeLayout(state.settings?.layout);
-		if (layout.mode !== 'embedded') return;
 		const settings = { ...(state.settings ?? {}), layout: { ...layout, panelOpen: !layout.panelOpen } };
 		await write({ settings });
 		if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});
