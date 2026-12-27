@@ -1,27 +1,18 @@
 # STATE
 
-## Сделано (последний шаг) — `apps/extension` 0.4.0: два режима вкладками + колонка браузера
-- `manifest.json`: вернули `"side_panel": {"default_path": "src/app/index.html"}` и permission `sidePanel`.
-- Модель `settings.layout = { x, y, width, height, mode, side, snapped, browserDock, panelOpen }`:
-  `mode` — вкладка `'window' | 'sidebar'`; `side` — сторона сайдбара; `snapped` — наплыв к краю (только в sidebar);
-  `browserDock` — окно вынесено в колонку браузера (chrome.sidePanel), на странице его нет. Поле `docked` и отступ
-  `html{margin}` убраны — макет страницы больше не сжимается. `normalizeLayout` обновлён в `content.js`, `background.js`, `app/ui.js`
-  (старые `mode: popup|side|embedded` и `snapped` мигрируют).
-- `content.js`: `setMode(mode)` по вкладкам (`postMessage {type:'set-mode'}` из iframe), драг к краю → `mode:'sidebar'` + наплыв,
-  драг от края → `mode:'window'` плавающее, `syncPanel()` не рисует окно при `browserDock`, удалены `applyPageDock`/`toggleDock`.
-- `background.js`: `panel:open-side` (`chrome.sidePanel.open({windowId})` + `browserDock:true, panelOpen:false`),
-  `panel:undock` (вкладка из колонки → окно на странице, колонка закрывается), `panel:close-side`;
-  `openSidePanel/closeSidePanel` (`sidePanel.close` → фолбэк `setOptions enabled:false→true`); клик по иконке при `browserDock` открывает колонку.
-- `app/app.js`: в шапке вкладки `.seg.mode-tabs` (`open_in_new` / `view_sidebar`), кнопка «встроить в окно браузера»
-  (`dock_to_left|dock_to_right`, только в sidebar на странице), крестик всегда (на странице — `panel:close`, в колонке — `panel:close-side`);
-  `applySurface()` → `surface='embedded'|'side'`; подсказка в меню обновлена. `app.css`: `.mode-tabs`, `html[data-surface='side'] body`.
-- Проверено в jsdom (`test-content.mjs`, `test-app.mjs`, `t2.mjs`): вкладки, снап/отрыв, `set-mode`, скрытие окна при `browserDock`,
-  `panel:open-side`/`undock`/`close-side` в фоне, крестик, метрики, скроллбар. `npm run check` — ок.
-  В реальном Chromium не проверено (браузера в песочнице нет): жест пользователя для `sidePanel.open` и закрытие колонки.
+## Сделано (последний шаг) — `apps/extension`: одна кнопка-переключатель вместо вкладок режима
+- Убраны вкладки режима из шапки (`panel-mode`, `.mode-tabs`) и их CSS; в шапке по умолчанию только меню и крестик.
+- Плавающее окно (по умолчанию, `mode:'window'`) — без доп. иконок; примагничивание к краю при драге → `mode:'sidebar'`, наплыв на всю высоту.
+- У наплыва в шапке одна кнопка `panel-dock` (`dock_to_left|dock_to_right` по `side`): не активна → `panel:open-side`
+  (колонка браузера `chrome.sidePanel`, `browserDock:true, panelOpen:false`); в колонке та же кнопка активна → `panel:undock {mode:'sidebar'}`
+  возвращает наплыв на страницу; потянули за шапку — снова плавающее окно.
+- `app.js`: `renderHeader()` — `inColumn = !IS_EMBEDDED`, `dockActive = inColumn || browserDock`, кнопка только при `mode==='sidebar'`;
+  подсказка в меню обновлена. `README.md` переписан под три состояния. Тесты jsdom обновлены (вкладок нет, кнопка активна в колонке,
+  повторное нажатие → `panel:undock`, у плавающего окна только меню/крестик) — зелёные; `npm run check` ок.
 
 ## Изменённые файлы
-- `apps/extension/src/app/{app.js,app.css,ui.js}`, `src/{content.js,background.js}`, `manifest.json` (0.4.0), `README.md`.
+- `apps/extension/src/app/{app.js,app.css}`, `README.md`.
 
 ## Следующий шаг
-- Проверить в Chrome: `sidePanel.open()` из iframe (жест через `runtime.sendMessage`), закрытие колонки (`sidePanel.close`/`setOptions`),
-  что после `panel:undock` окно появляется в активной вкладке без перезагрузки страницы.
+- Проверить в Chrome: открытие `chrome.sidePanel.open()` из iframe (жест через `runtime.sendMessage`), закрытие колонки
+  (`sidePanel.close`/`setOptions`), что после `panel:undock` наплыв появляется в активной вкладке без перезагрузки.

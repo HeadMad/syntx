@@ -241,17 +241,12 @@ function renderHeader() {
 	const layoutState = state.settings.layout ?? {};
 	const mode = layoutState.mode === 'sidebar' ? 'sidebar' : 'window';
 	const side = layoutState.side === 'left' ? 'left' : 'right';
-	const modeBtn = (value, iconName, title) => `
-		<button class="seg-btn ${mode === value ? 'active' : ''}" role="tab" aria-selected="${mode === value}"
-			data-action="panel-mode" data-mode="${value}" title="${esc(title)}">${icon(iconName, 20)}</button>`;
-	const tabs = `<div class="seg mode-tabs" role="tablist" aria-label="Режим окна">
-		${modeBtn('window', 'open_in_new', 'Плавающее окно на странице')}
-		${modeBtn('sidebar', 'view_sidebar', 'Режим сайдбара: прилипает к краю наплывом')}
-	</div>`;
+	// окно в колонке браузера: интерфейс живёт в chrome.sidePanel (surface=side), на странице его нет
+	const inColumn = !IS_EMBEDDED;
 	const menu = menuOpen
 		? `<div class="menu-panel" role="menu">
 				<div class="menu-label">Окно расширения</div>
-				<div class="hint menu-hint">Вкладка ${icon('open_in_new', 14)} — свободное окно на странице (перетаскивайте за шапку, размер — за грани). Вкладка ${icon('view_sidebar', 14)} — сайдбар: примагничивается к краю наплывом, а кнопка ${icon('dock_to_right', 14)} в шапке встраивает окно колонкой в окно браузера.</div>
+				<div class="hint menu-hint">По умолчанию — свободное перетаскиваемое окно на странице (за шапку, размер — за грани). Примагнитили к краю — стало сайдбаром-наплывом, в шапке появляется кнопка ${icon('dock_to_right', 14)}: она встраивает окно колонкой в окно браузера. Повторное нажатие возвращает наплыв, а потянули за шапку — снова плавающее окно.</div>
 				<div class="menu-sep"></div>
 				<button class="menu-item" role="menuitem" data-action="open-settings">
 					${icon('settings', 20)}
@@ -265,12 +260,14 @@ function renderHeader() {
 				</button>
 			</div>`
 		: '';
-	// кнопка есть только у прилипшего к краю окна: выносит его в боковую колонку браузера
+	// одна кнопка у прилипшего к краю окна (сайдбар-наплыв) и в самой колонке браузера:
+	// включает колонку браузера, повторное нажатие возвращает наплыв поверх страницы
+	const dockActive = inColumn || layoutState.browserDock === true;
 	const dockBtn =
-		IS_EMBEDDED && mode === 'sidebar'
-			? `<button class="btn ghost icon" data-action="panel-dock"
-				aria-pressed="${layoutState.browserDock ? 'true' : 'false'}"
-				title="Встроить в окно браузера колонкой">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`
+		mode === 'sidebar'
+			? `<button class="btn ghost icon ${dockActive ? 'active' : ''}" data-action="panel-dock"
+				aria-pressed="${dockActive ? 'true' : 'false'}"
+				title="${dockActive ? 'Вернуть сайдбаром поверх страницы' : 'Встроить в окно браузера колонкой'}">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`
 			: '';
 	const closeTitle = IS_EMBEDDED ? 'Закрыть окно' : 'Закрыть боковую колонку';
 
@@ -283,7 +280,6 @@ function renderHeader() {
 					<span class="brand-tag">ai toolkit · extension</span>
 				</span>
 			</div>
-			${tabs}
 			<div class="head-actions">
 				${dockBtn}
 				<button class="btn ghost icon ${menuOpen ? 'active' : ''}" data-action="toggle-menu" aria-haspopup="menu" aria-expanded="${menuOpen}" title="Меню">${icon('more_vert', 20)}</button>
@@ -773,14 +769,12 @@ document.addEventListener('click', async (event) => {
 		}
 		return;
 	}
-	if (action === 'panel-mode') {
-		const mode = target.dataset.mode === 'sidebar' ? 'sidebar' : 'window';
-		if (IS_EMBEDDED) postToPanel({ type: 'set-mode', mode });
-		else runAction('panel:undock', { mode }).catch(() => {});
-		return;
-	}
 	if (action === 'panel-dock') {
-		runAction('panel:open-side').catch(() => {});
+		const layoutState = state.settings.layout ?? {};
+		const dockActive = !IS_EMBEDDED || layoutState.browserDock === true;
+		// активна — возвращаем сайдбар-наплыв на страницу; нет — встраиваем в колонку браузера
+		if (dockActive) runAction('panel:undock', { mode: 'sidebar' }).catch(() => {});
+		else runAction('panel:open-side').catch(() => {});
 		return;
 	}
 	if (action === 'back') {
