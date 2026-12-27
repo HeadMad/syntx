@@ -19,7 +19,7 @@ const toInt = (value, fallback) =>
  * Геометрия и режим отображения:
  * x/y — угол во вьюпорте, width/height — размеры плавающего окна,
  * mode — 'window' (окно на странице) | 'sidebar' (сайдбар), side — сторона сайдбара,
- * snapped — 'left' | 'right' (наплыв к краю), docked — прилипшее окно встроено в макет страницы,
+ * snapped — 'left' | 'right' (наплыв к краю), docked — окно вынесено в боковую колонку браузера (chrome.sidePanel), на странице его нет,
  * panelOpen — окно на странице открыто.
  */
 function normalizeLayout(raw) {
@@ -48,7 +48,23 @@ function normalizeLayout(raw) {
 	};
 }
 
-/** Закрыть колонку браузера (chrome.sidePanel), если она была открыта вручную. */
+/**
+ * Боковая колонка браузера (chrome.sidePanel): окно браузера делится на две части.
+ * Открыть можно только в ответ на жест пользователя: из фрейма расширения (app.js) или по клику на иконку.
+ */
+async function openSidePanel(sender) {
+	const tab = sender?.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+	const windowId = tab?.windowId;
+	if (!windowId) return { ok: false, error: 'Окно браузера не найдено' };
+	try {
+		await chrome.sidePanel.open({ windowId });
+	} catch (error) {
+		return { ok: false, error: String(error?.message ?? 'Не удалось открыть боковую колонку браузера') };
+	}
+	return { ok: true, tabId: tab.id ?? null };
+}
+
+/** Закрыть колонку браузера (chrome.sidePanel), если она открыта. */
 async function closeSidePanel(sender) {
 	const tab = sender?.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
 	try {
@@ -632,6 +648,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:panel-close' }).catch(() => {});
 				return { ok: true };
 			}
+			if (action === 'panel:open-side') {
+				// окно уходит в боковую колонку браузера (chrome.sidePanel), на странице его не остаётся.
+				// opened=true — колонку уже открыл сам фрейм расширения (там есть жест пользователя);
+				// deferred=true — жест не дошёл: переключаем режим, колонка откроется кликом по иконке расширения.
+				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+				let tabId = tab?.id ?? null;
+				if (message.opened !== true && message.deferred !== true) {
+					const opened = await openSidePanel(sender);
+					if (!opened.ok) return opened;
+					tabId = opened.tabId ?? tabId;
+				}
+				const state = await read();
+				const layout = normalizeLayout(state.settings?.layout);
+				const side = layout.snapped ?? layout.side;
+				const settings = {
+					...(state.settings ?? {}),
+					layout: { ...layout, mode: 'sidebar', side, snapped: side, docked: true, panelOpen: false }
+				};
+				await write({ settings });
+				if (tabId) await chrome.tabs.sendMessage(tabId, { type: 'content:refresh' }).catch(() => {});
+				return { ok: true };
+			}
+			if (action === 'panel:undock') {
+				// из боковой колонки браузера обратно на страницу: окно-наплыв или свободное окно
+				const mode = message.mode === 'sidebar' ? 'sidebar' : 'window';
+				const state = await read();
+				const layout = normalizeLayout(state.settings?.layout);
+				const next = normalizeLayout({
+					...layout,
+					mode,
+					snapped: mode === 'sidebar' ? layout.snapped ?? layout.side : null,
+					docked: false,
+					panelOpen: true
+				});
+				await write({ settings: { ...(state.settings ?? {}), layout: next } });
+				await closeSidePanel(sender);
+				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});
+				return { ok: true };
+			}
 			if (action === 'panel:close-side') {
 				const state = await read();
 				const layout = normalizeLayout(state.settings?.layout);
@@ -690,6 +746,11 @@ chrome.action.onClicked.addListener((tab) => {
 	serial(async () => {
 		const state = await read();
 		const layout = normalizeLayout(state.settings?.layout);
+		// режим боковой колонки: клик по иконке — это жест пользователя, им колонка открывается гарантированно
+		if (layout.docked) {
+			if (tab?.windowId) await chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+			return;
+		}
 		const settings = { ...(state.settings ?? {}), layout: { ...layout, panelOpen: !layout.panelOpen } };
 		await write({ settings });
 		if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});

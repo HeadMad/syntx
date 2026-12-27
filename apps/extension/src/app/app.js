@@ -244,7 +244,7 @@ function renderHeader() {
 	const menu = menuOpen
 		? `<div class="menu-panel" role="menu">
 				<div class="menu-label">Окно расширения</div>
-				<div class="hint menu-hint">По умолчанию — свободное перетаскиваемое окно на странице (за шапку, размер — за грани). Примагнитили к краю — стало сайдбаром-наплывом, в шапке появляется кнопка ${icon('dock_to_right', 14)}: она встраивает окно в макет страницы (страница сжимается, окно не поверх неё). Повторное нажатие возвращает наплыв, а потянули за шапку — снова плавающее окно.</div>
+				<div class="hint menu-hint">По умолчанию — свободное перетаскиваемое окно на странице (за шапку, размер — за грани). Примагнитили к краю — стало сайдбаром-наплывом, в шапке появляется кнопка ${icon('dock_to_right', 14)}: она переносит окно в боковую колонку браузера — окно браузера делится на две части. Там же кнопка возвращает окно на страницу.</div>
 				<div class="menu-sep"></div>
 				<button class="menu-item" role="menuitem" data-action="open-settings">
 					${icon('settings', 20)}
@@ -258,15 +258,17 @@ function renderHeader() {
 				</button>
 			</div>`
 		: '';
-	// одна кнопка у прилипшего к краю окна: встраивает его в макет страницы
-	// (страница сжимается на ширину окна); повторное нажатие возвращает наплыв
-	const dockActive = layoutState.docked === true;
+	// одна кнопка у прилипшего к краю окна и в самой боковой колонке браузера:
+	// выносит окно в боковую колонку браузера (chrome.sidePanel — окно браузера делится на две части);
+	// в колонке — возвращает окно на страницу
+	const dockActive = !IS_EMBEDDED || layoutState.docked === true;
+	const dockTitle = dockActive ? 'Вернуть окном на страницу' : 'Открыть в боковой колонке браузера';
 	const dockBtn =
-		IS_EMBEDDED && mode === 'sidebar'
-			? `<button class="btn ghost icon ${dockActive ? 'active' : ''}" data-action="panel-dock"
+		IS_EMBEDDED && mode !== 'sidebar'
+			? ''
+			: `<button class="btn ghost icon ${dockActive ? 'active' : ''}" data-action="panel-dock"
 				aria-pressed="${dockActive ? 'true' : 'false'}"
-				title="${dockActive ? 'Вернуть сайдбаром поверх страницы' : 'Встроить в окно браузера'}">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`
-			: '';
+				title="${dockTitle}">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`;
 	const closeTitle = IS_EMBEDDED ? 'Закрыть окно' : 'Закрыть боковую колонку';
 
 	return `
@@ -668,6 +670,34 @@ function postPanelMetrics() {
 	});
 }
 
+/**
+ * Вынести окно в боковую колонку браузера: окно браузера делится на две части,
+ * во второй живёт расширение (chrome.sidePanel).
+ */
+async function openBrowserColumn() {
+	// chrome.sidePanel.open() работает только в ответ на жест пользователя.
+	// Здесь это фрейм расширения — значит жест клика есть и колонка открывается сразу.
+	let opened = false;
+	try {
+		if (chrome.sidePanel?.open && chrome.windows?.getCurrent) {
+			const win = await chrome.windows.getCurrent();
+			if (win?.id) {
+				await chrome.sidePanel.open({ windowId: win.id });
+				opened = true;
+			}
+		}
+	} catch {
+		opened = false;
+	}
+	// фон переносит окно в колонку (layout.docked) и убирает окно со страницы
+	const res = await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:open-side', opened }).catch(() => null);
+	if (res?.ok === false) {
+		// жест не дошёл до браузера — включаем режим колонки: она откроется кликом по иконке расширения
+		await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:open-side', deferred: true }).catch(() => null);
+		flash('Колонка откроется по клику на иконку расширения');
+	}
+}
+
 async function runAction(action, extra = {}) {
 	const result = await chrome.runtime.sendMessage({ type: 'ui:action', action, ...extra });
 	if (result?.ok === false) flash(result.error || 'Ошибка');
@@ -768,8 +798,12 @@ document.addEventListener('click', async (event) => {
 		return;
 	}
 	if (action === 'panel-dock') {
-		// переключение локальное: content.js сжимает/разжимает страницу и пишет layout.docked
-		postToPanel({ type: 'toggle-dock' });
+		if (!IS_EMBEDDED) {
+			// из боковой колонки браузера — обратно на страницу окном-наплывом
+			runAction('panel:undock', { mode: 'sidebar' }).catch(() => {});
+			return;
+		}
+		openBrowserColumn().catch(() => {});
 		return;
 	}
 	if (action === 'back') {
