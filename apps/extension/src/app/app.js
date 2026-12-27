@@ -118,11 +118,18 @@ function normalizeRule(raw = {}) {
 	};
 }
 
+function normalizeSurface(value) {
+	return value === 'column' ? 'column' : 'float';
+}
+
 function normalizeSettings(raw) {
 	const source = raw && typeof raw === 'object' ? raw : {};
 	const orch = source.orchestrator && typeof source.orchestrator === 'object' ? source.orchestrator : {};
 	return {
 		theme: source.theme === 'dark' ? 'dark' : 'light',
+		// где живёт окно: 'column' — боковая колонка браузера, 'float' — окно-наплыв на странице.
+		// Это единственный флаг режима: его пишет панель колонки при загрузке и фон по клику на иконку.
+		surface: normalizeSurface(source.surface),
 		layout: normalizeLayout(source.layout),
 		prompts: {
 			common: String(source.prompts?.common ?? ''),
@@ -200,6 +207,7 @@ async function saveSettings(next) {
 	try {
 		const stored = await chrome.storage.local.get({ settings: {} });
 		if (stored?.settings?.layout) normalized.layout = normalizeLayout(stored.settings.layout);
+		if (stored?.settings?.surface) normalized.surface = normalizeSurface(stored.settings.surface);
 	} catch {
 		/* ignore */
 	}
@@ -471,9 +479,32 @@ function renderProjectView() {
 }
 
 // ---------- рендер ----------
+function renderColumnStub(app) {
+	app.innerHTML = `
+		<main class="content">
+			<div class="card">
+				<div class="head-row"><h2>Окно открыто на странице</h2></div>
+				<div class="hint">
+					Расширение работает плавающим окном на вкладке — эта колонка не используется.
+					Вернуть интерфейс сюда или закрыть колонку.
+				</div>
+				<div class="row">
+					<button class="btn primary" data-action="column-claim">Вернуть в колонку</button>
+					<button class="btn" data-action="panel-close">Закрыть колонку</button>
+				</div>
+			</div>
+		</main>`;
+}
+
 function render() {
 	const app = document.getElementById('app');
 	if (!app) return;
+	// окно вернулось на страницу — колонка не должна показывать вторую копию интерфейса,
+	// даже если браузер оставил панель открытой
+	if (!IS_EMBEDDED && state.settings?.surface === 'float') {
+		renderColumnStub(app);
+		return;
+	}
 	let body = '';
 	if (view.name === 'settings') {
 		const projectId = currentSettingsProjectId();
@@ -679,6 +710,8 @@ async function openBrowserColumn() {
 	// Здесь это фрейм расширения — значит жест клика есть и колонка открывается сразу.
 	let opened = false;
 	try {
+		// после возврата на страницу колонка выключена для вкладки (это её и закрывает) — включаем обратно
+		await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:enable' }).catch(() => null);
 		if (chrome.sidePanel?.open && chrome.windows?.getCurrent) {
 			const win = await chrome.windows.getCurrent();
 			if (win?.id) {
@@ -804,6 +837,11 @@ document.addEventListener('click', async (event) => {
 			return;
 		}
 		openBrowserColumn().catch(() => {});
+		return;
+	}
+	if (action === 'column-claim') {
+		await claimColumn(true);
+		await load();
 		return;
 	}
 	if (action === 'back') {
@@ -1083,11 +1121,45 @@ window.addEventListener('pagehide', () => {
 	}
 });
 
+// ---------- колонка браузера: режим «окно в колонке» ----------
+// Панель колонки при загрузке сама пишет surface='column' в storage — окно-наплыв на странице
+// исчезает сразу, без участия фона. Пока колонка активна, она раз в 2 с ставит отметку panelPingAt.
+let columnClaimed = false;
+let columnPingTimer = null;
+
+async function claimColumn(force = false) {
+	if (IS_EMBEDDED) return;
+	if (columnClaimed && !force) return;
+	columnClaimed = true;
+	try {
+		const stored = await chrome.storage.local.get({ settings: {} });
+		const settings = { ...(stored.settings ?? {}) };
+		settings.surface = 'column';
+		settings.layout = normalizeLayout({ ...normalizeLayout(settings.layout), mode: 'sidebar', docked: true, panelOpen: false });
+		await chrome.storage.local.set({ settings, panelPingAt: Date.now() });
+	} catch {
+		/* ignore */
+	}
+	if (!columnPingTimer) columnPingTimer = setInterval(pingColumn, 2000);
+}
+
+async function pingColumn() {
+	if (IS_EMBEDDED) return;
+	// окно вернулось на страницу — колонка молчит и показывает заглушку
+	if (state.settings?.surface !== 'column') return;
+	try {
+		await chrome.storage.local.set({ panelPingAt: Date.now() });
+	} catch {
+		/* ignore */
+	}
+}
+
 (async () => {
 	await loadCatalog();
+	if (!IS_EMBEDDED) await claimColumn();
 	await load();
 	if (!IS_EMBEDDED) {
-		// колонка браузера открылась: порт + сигнал фону — он уберёт окно-наплыв со страницы
+		// порт — чтобы фон знал, что панель жива; режим к этому моменту уже в storage
 		connectPanelPort();
 		await chrome.runtime.sendMessage({ type: 'ui:action', action: 'panel:ready' }).catch(() => null);
 	}

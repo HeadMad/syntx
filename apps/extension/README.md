@@ -66,16 +66,27 @@ MV3-расширение без сборки: интерфейс повторя�
   В колонке своей шапки нет (она у нативной панели браузера): бренд и крестик скрыты (`html[data-surface='side']`),
 в углу плавают только кнопки меню и возврата на страницу. Крестик (`panel-close`) есть только в окне-наплыве.
 Клик по иконке расширения в режиме колонки — также возврат к наплыву (`chrome.action.onClicked`).
-На самом деле живой ли панель — знает только порт (`chrome.runtime.connect({ name: 'syntx-sidepanel' })` из страницы панели):
-порт есть → панель открыта (`sidePanelAlive`), порта нет → закрыта (в т.ч. нативным крестиком).
-- `syncSidePanelOpened()` (порт подключился / `panel:ready`): `docked: true, panelOpen: false` + `content:refresh` во все вкладки —
-  на страницах наплыва нет (даже если панель открыли нативно из Chrome).
-- `syncSidePanelClosed()` (порт отключился): если `docked` — сброс в `docked: false, panelOpen: false` (окна нет нигде).
-  При нашем переключении на наплыв `docked` снимается ДО закрытия колонки — порт не стирает режим.
-- Закрытие колонки (`closeSidePanel`): `chrome.sidePanel.close()`, а если его нет — `setOptions({ tabId, enabled: false })`
-  (именно выключение закрывает панель; обратно `enabled: true` — в `openSidePanel()` перед следующим открытием).
-- `onClicked`: `docked` и порт жив → наплыв + закрыть колонку; `docked`, но порта нет → открыть колонку; иначе — тоггл наплыва.
-- Страховка на странице: `content.js` раз в 1.5 с сверяет `layout` со storage (`reconcileLayout`) и убирает окно, если режим уже в колонке.
+
+### Режим окна: один флаг `settings.surface`
+- `surface: 'column'` — окно живёт в боковой колонке браузера, на странице его нет;
+- `surface: 'float'` — окно-наплыв на странице, колонка не используется.
+
+Пишут его только двое: панель колонки при загрузке (`claimColumn()` в `app.js` — не ждёт фона) и фон по действиям
+(клик по иконке, `panel:open-side`, `panel:undock`, `panel:close-side`). `content.js` пишет только геометрию и
+`mode/side/snapped` — флаги режима не перетирает (иначе отложенная запись после перетаскивания
+воскрешала наплыв поверх колонки).
+
+- Страница (`content.js`): окно рисуется только при `surface !== 'column' и !docked и panelOpen`.
+  Плюс самокоррекция раз в 1.5 с (`reconcileLayout`) по `settings` и `surface`.
+- Колонка (`app.js`): при загрузке пишет `surface='column'`, `docked:true`, `panelOpen:false` и раз в 2 с ставит отметку
+  `panelPingAt`. Если в storage `surface='float'`, панель показывает заглушку «Окно открыто на странице»
+  (кнопки «Вернуть в колонку» и «Закрыть колонку») — второй копии интерфейса не бывает,
+  даже если Chrome не закрыл панель.
+- Закрытие колонки (`closeSidePanel`): `chrome.sidePanel.close()`, иначе `setOptions({tabId, enabled:false})`;
+  перед открытием панель включается обратно (`panel:enable` из фрейма перед `sidePanel.open()`).
+- `onClicked`: `surface='column'` → пишем `surface='float'`, `panelOpen:true`, `docked:false`, расылаем `content:refresh`,
+  затем закрываем колонку; иначе — показать/скрыть наплыв.
+  Закрытие порта панели после этого уже не стирает режим (`syncSidePanelClosed` видит `surface='float'`).
 
 ## Версия 0.2 (история)
 

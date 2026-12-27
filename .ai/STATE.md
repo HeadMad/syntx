@@ -1,24 +1,32 @@
 # STATE
 
-## Сделано (последний шаг) — `apps/extension`: колонка и наплыв больше не дублируются, иконка переключает обратно
-- Причина дубля: `chrome.sidePanel.close()` есть не во всех Chrome, а фолбэк `enabled:false/true` подряд панель не закрывал →
-  наплыв возвращался, а колонка оставалась. Плюс состояние «где окно» не знало, открыта ли панель на самом деле.
-- Панель держит порт `syntx-sidepanel` (`chrome.runtime.connect` в app.js, переподключение при перезапуске SW, `pagehide` → disconnect).
-  Фон: `sidePanelAlive`; `syncSidePanelOpened()` → `docked:true, panelOpen:false` + `content:refresh` во все вкладки;
-  `syncSidePanelClosed()` → если `docked`, то `docked:false, panelOpen:false` (нативный крестик). При нашем возврате `docked` снимается ДО закрытия.
-- `closeSidePanel`: `sidePanel.close()` если есть, иначе `setOptions({tabId, enabled:false})`; `openSidePanel` перед открытием ставит `enabled:true`.
-- `chrome.action.onClicked`: `docked` + порт жив → наплыв + закрыть колонку; `docked`, порта нет → открыть колонку; иначе тоггл наплыва.
-- `content.js`: слушатель storage применяет layout всегда (без гейта по `dragState`) + `reconcileLayout()` раз в 1.5 с (самокоррекция).
-- `panel:ready` → `syncSidePanelOpened()`; `panel:open-side`/`panel:undock` → `refreshAllTabs()`.
+## Сделано (последний шаг) — `apps/extension` 0.4.1: режим окна через один флаг `settings.surface`
+- Причина дубля: `layout` писали три контекста (страница, фон, панель), и `content.js` в `persistLayout`/`writeLayout`
+  принудительно писал `docked:false, panelOpen:true`. Отложенная запись (60 мс после перетаскивания/ресайза) воскрешала
+  наплыв поверх колонки, а `docked` терялся → иконка считала режим «окно на странице» и включала наплыв рядом с колонкой.
+- Введён единственный источник правды: `settings.surface` = `'column'` (окно в боковой колонке браузера) | `'float'` (наплыв на странице).
+  Пишут только панель колонки при загрузке (`claimColumn()`) и фон (`onClicked`, `panel:open-side`, `panel:undock`, `panel:close-side`).
+- `content.js`: окно рисуется только при `surface !== 'column' && !docked && panelOpen`; `persistLayout`/`writeLayout` пишут
+  только геометрию и `mode/side/snapped` (флаги режима не перетираются); `closePanel` (крестик) меняет `panelOpen` явно;
+  `reconcileLayout()` раз в 1.5 с сверяет ещё и `surface`.
+- Колонка: при загрузке пишет `surface='column'`, `docked:true`, `panelOpen:false` и раз в 2 с ставит `panelPingAt`.
+  Если в storage `surface='float'` — рендерит заглушку «Окно открыто на странице» (кнопки «Вернуть в колонку», «Закрыть колонку»),
+  пинг не идёт. Так второй копии интерфейса не бывает, даже если Chrome не закрыл панель.
+- `onClicked`: `surface='column'` → `surface='float'`, `panelOpen:true`, `docked:false`, `panelPingAt:0`, `refreshAllTabs()`,
+  затем `closeSidePanel` (`sidePanel.close()`, иначе `setOptions({tabId, enabled:false})`). Фрейм окна перед `sidePanel.open()`
+  шлёт `panel:enable` (после возврата на страницу панель выключена для вкладки).
+- `syncSidePanelOpened/Closed` уважают `surface`: заглушка своим портом режим не перебивает, а отключение порта после нашего
+  закрытия колонки не стирает окно на странице.
 
 ## Изменённые файлы
-- `apps/extension/src/{content.js,background.js,app/app.js}`, `apps/extension/README.md`.
+- `apps/extension/src/{content.js,background.js,app/app.js}`, `apps/extension/manifest.json` (0.4.1), `apps/extension/README.md`.
 
 ## Проверено
-- Новый bg-тест (мок chrome): 15 проверок — порт/`panel:ready`, клик по иконке в колонке (docked=false, panelOpen=true,
-  `enabled:false` без мгновенного `enabled:true`), нативный крестик, `docked` без панели → открыть колонку. Все зелёные.
-- app / side / content тесты (включая самокоррекцию) — зелёные. `npm run check` ок.
+- bg-тест (мок chrome): 18 проверок — клик из колонки → float+panelOpen, `enabled:false` без мгновенного `enabled:true`,
+  порт-заглушка не перебивает режим, нативный крестик, `panel:undock`, `panel:enable`. Зелёный.
+- app / side (заглушка + claim + отсутствие пинга при float) / content (surface=column убирает окно, чужие записи настроек
+  его не воскрешают) — зелёные. `npm run check` ок.
 
 ## Следующий шаг
-- В Chrome: наплыв → кнопка «в колонку» (на странице окна нет) → клик по иконке → наплыв, колонка закрылась; закрыть панель
-  нативным крестиком → окна нет нигде, клик по иконке открывает наплыв.
+- В Chrome: наплыв → кнопка «в колонку» → на странице окна нет; клик по иконке → наплыв вернулся, колонка закрылась
+  (или показывает заглушку); закрыть панель нативным крестиком → окна нет нигде.

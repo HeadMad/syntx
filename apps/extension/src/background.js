@@ -149,26 +149,55 @@ chrome.runtime.onConnect.addListener((port) => {
 	serial(() => syncSidePanelOpened()).catch(() => {});
 });
 
+/**
+ * Где живёт окно: 'column' — боковая колонка браузера, 'float' — окно-наплыв на странице.
+ * Это единственный источник правды о режиме — не зависит от того, знает ли фон о панели.
+ */
+function surfaceOf(settings) {
+	if (settings?.surface === 'column' || settings?.surface === 'float') return settings.surface;
+	const layout = normalizeLayout(settings?.layout);
+	return layout.panelOpen && !layout.docked ? 'float' : 'column';
+}
+
 /** Панель загружена (или переподключилась): окно живёт в колонке, на страницах его быть не должно. */
 async function syncSidePanelOpened() {
 	const state = await read();
+	// пользователь уже вернул окно на страницу — колонка показывает заглушку, режим не трогаем
+	if (state.settings?.surface === 'float') return;
 	const layout = normalizeLayout(state.settings?.layout);
 	const side = layout.snapped ?? layout.side;
 	const changed =
-		!layout.docked || layout.panelOpen || layout.mode !== 'sidebar' || layout.snapped !== side || state.settings?.sidePanelPending === true;
+		state.settings?.surface !== 'column' ||
+		!layout.docked ||
+		layout.panelOpen ||
+		layout.mode !== 'sidebar' ||
+		layout.snapped !== side ||
+		state.settings?.sidePanelPending === true;
 	if (!changed) return;
-	const next = normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: true, panelOpen: false });
-	await write({ settings: { ...(state.settings ?? {}), sidePanelPending: false, layout: next } });
+	await write({
+		settings: {
+			...(state.settings ?? {}),
+			surface: 'column',
+			sidePanelPending: false,
+			layout: normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: true, panelOpen: false })
+		}
+	});
 	await refreshAllTabs();
 }
 
-/** Панель закрыли (нативный крестик) — окна нет нигде.
- * Если docked уже снят (мы сами вернули окно на страницу — закрываем колонку), ничего не делаем. */
+/** Панель закрыли (нативный крестик) — окна нет нигде. */
 async function syncSidePanelClosed() {
 	const state = await read();
+	// уже на странице: это мы сами закрыли колонку, возвращая окно — ничего не меняем
+	if (surfaceOf(state.settings) === 'float') return;
 	const layout = normalizeLayout(state.settings?.layout);
-	if (!layout.docked) return;
-	await write({ settings: { ...(state.settings ?? {}), layout: normalizeLayout({ ...layout, docked: false, panelOpen: false }) } });
+	await write({
+		settings: {
+			...(state.settings ?? {}),
+			surface: 'float',
+			layout: normalizeLayout({ ...layout, docked: false, panelOpen: false })
+		}
+	});
 	await refreshAllTabs();
 }
 
@@ -702,49 +731,58 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:panel-close' }).catch(() => {});
 				return { ok: true };
 			}
+			if (action === 'panel:enable') {
+				// панель могла быть выключена для вкладки (это её закрывает) — включаем перед открытием
+				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+				try {
+					if (tab?.id) await chrome.sidePanel.setOptions({ tabId: tab.id, enabled: true });
+				} catch {
+					/* ignore */
+				}
+				return { ok: true };
+			}
 			if (action === 'panel:open-side') {
 				// окно уходит в боковую колонку браузера (chrome.sidePanel), на странице его не остаётся.
 				// opened=true — колонку уже открыл сам фрейм расширения (там есть жест пользователя);
 				// deferred=true — жест не дошёл: переключаем режим, колонка откроется кликом по иконке расширения.
 				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
-				let tabId = tab?.id ?? null;
 				if (message.opened !== true && message.deferred !== true) {
 					const opened = await openSidePanel(sender);
 					if (!opened.ok) return opened;
-					tabId = opened.tabId ?? tabId;
 				}
 				const state = await read();
 				const layout = normalizeLayout(state.settings?.layout);
 				const side = layout.snapped ?? layout.side;
-				const settings = {
-					...(state.settings ?? {}),
-					// deferred — колонка ждёт клика по иконке расширения: помним, что панель ещё не открыта
-					sidePanelPending: message.deferred === true,
-					layout: { ...layout, mode: 'sidebar', side, snapped: side, docked: true, panelOpen: false }
-				};
-				await write({ settings });
-				if (tabId) await chrome.tabs.sendMessage(tabId, { type: 'content:refresh' }).catch(() => {});
+				await write({
+					settings: {
+						...(state.settings ?? {}),
+						// deferred — колонка ждёт клика по иконке расширения
+						surface: 'column',
+						sidePanelPending: message.deferred === true,
+						layout: normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: true, panelOpen: false })
+					}
+				});
 				await refreshAllTabs();
 				return { ok: true };
 			}
 			if (action === 'panel:ready') {
-				// панель загрузилась: окно в колонке, на страницах наплыва нет
 				await syncSidePanelOpened();
 				return { ok: true };
 			}
 			if (action === 'panel:undock') {
-				// из боковой колонки браузера обратно на страницу: окно-наплыв или свободное окно
-				const mode = message.mode === 'sidebar' ? 'sidebar' : 'window';
+				// из боковой колонки браузера обратно на страницу: окно-наплыв
 				const state = await read();
 				const layout = normalizeLayout(state.settings?.layout);
-				const next = normalizeLayout({
-					...layout,
-					mode,
-					snapped: mode === 'sidebar' ? layout.snapped ?? layout.side : null,
-					docked: false,
-					panelOpen: true
+				const side = layout.snapped ?? layout.side;
+				await write({
+					settings: {
+						...(state.settings ?? {}),
+						surface: 'float',
+						sidePanelPending: false,
+						layout: normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: false, panelOpen: true })
+					},
+					panelPingAt: 0
 				});
-				await write({ settings: { ...(state.settings ?? {}), sidePanelPending: false, layout: next } });
 				await refreshAllTabs();
 				await closeSidePanel(sender);
 				return { ok: true };
@@ -752,7 +790,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 			if (action === 'panel:close-side') {
 				const state = await read();
 				const layout = normalizeLayout(state.settings?.layout);
-				await write({ settings: { ...(state.settings ?? {}), layout: { ...layout, panelOpen: false } } });
+				await write({
+					settings: { ...(state.settings ?? {}), surface: 'float', layout: { ...layout, panelOpen: false } },
+					panelPingAt: 0
+				});
+				await refreshAllTabs();
 				await closeSidePanel(sender);
 				return { ok: true };
 			}
@@ -806,26 +848,34 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.action.onClicked.addListener((tab) => {
 	serial(async () => {
 		const state = await read();
-		const layout = normalizeLayout(state.settings?.layout);
-		// режим боковой колонки браузера (порт панели — точный признак, что она открыта)
-		if (layout.docked || sidePanelAlive) {
-			if (!sidePanelAlive) {
-				// колонка числится включённой, но панели нет (закрыли или ещё ждёт жеста) — открываем
-				const opened = await openSidePanel({ tab });
-				if (opened.ok) await write({ settings: { ...(state.settings ?? {}), sidePanelPending: false } });
-				return;
-			}
-			// панель открыта: клик по иконке возвращает окно-наплыв на страницу
+		const settings = { ...(state.settings ?? {}) };
+		const layout = normalizeLayout(settings.layout);
+		if (surfaceOf(settings) === 'column') {
+			// из колонки — обратно на страницу окном-наплывом.
+			// Сначала переключаем режим (страница сразу ставит окно), потом закрываем колонку:
+			// после смены surface отключение порта уже не стирает режим.
 			const side = layout.snapped ?? layout.side;
-			const next = normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: false, panelOpen: true });
-			await write({ settings: { ...(state.settings ?? {}), sidePanelPending: false, layout: next } });
+			await write({
+				settings: {
+					...settings,
+					surface: 'float',
+					sidePanelPending: false,
+					layout: normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: false, panelOpen: true })
+				},
+				panelPingAt: 0
+			});
 			await refreshAllTabs();
 			await closeSidePanel({ tab });
 			return;
 		}
-		// обычный режим наплыва на странице
-		const settings = { ...(state.settings ?? {}), layout: { ...layout, panelOpen: !layout.panelOpen } };
-		await write({ settings });
+		// режим окна на странице: клик по иконке показывает/скрывает окно
+		await write({
+			settings: {
+				...settings,
+				surface: 'float',
+				layout: normalizeLayout({ ...layout, docked: false, panelOpen: !layout.panelOpen })
+			}
+		});
 		if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});
 	}).catch(() => {});
 });

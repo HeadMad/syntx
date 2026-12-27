@@ -410,16 +410,24 @@
 	}
 
 	function persistLayout(patch) {
-		layout = normalizeLayout({ ...layout, ...patch, panelOpen: true });
+		// страница владеет только геометрией и режимом окна (mode/side/snapped/x/y/width/height).
+		// Флаги «где живёт окно» (docked/panelOpen/surface) принадлежат фону и панели колонки —
+		// иначе отложенная запись после перетаскивания воскрешала наплыв поверх колонки.
+		const geometry = { ...patch };
+		delete geometry.docked;
+		delete geometry.panelOpen;
+		layout = normalizeLayout({ ...layout, ...geometry });
 		clearTimeout(saveTimer);
-		saveTimer = setTimeout(() => writeLayout({ ...patch, panelOpen: true }), 60);
+		saveTimer = setTimeout(() => writeLayout(geometry), 60);
 	}
 
 	async function writeLayout(patch) {
 		try {
 			const stored = await chrome.storage.local.get({ settings: {} });
 			const next = { ...(stored.settings ?? {}) };
-			next.layout = normalizeLayout({ ...normalizeLayout(next.layout), ...patch });
+			const base = normalizeLayout(next.layout);
+			// накладываем только переданные поля, флаги режима оставляем как в storage
+			next.layout = normalizeLayout({ ...base, ...patch, docked: base.docked, panelOpen: base.panelOpen });
 			await chrome.storage.local.set({ settings: next });
 		} catch {
 			/* ignore */
@@ -434,7 +442,15 @@
 		showSnapPreview(null);
 		document.getElementById(PANEL_ID)?.remove();
 		layout = normalizeLayout({ ...layout, panelOpen: false });
-		writeLayout({ panelOpen: false });
+		// единственный случай, когда страница меняет флаг: пользователь сам закрыл окно крестиком
+		chrome.storage.local
+			.get({ settings: {} })
+			.then((stored) => {
+				const next = { ...(stored.settings ?? {}) };
+				next.layout = normalizeLayout({ ...normalizeLayout(next.layout), panelOpen: false });
+				return chrome.storage.local.set({ settings: next });
+			})
+			.catch(() => {});
 	}
 
 	/**
@@ -633,9 +649,14 @@
 		document.documentElement.appendChild(wrap);
 	}
 
+	/** Окно живёт в боковой колонке браузера — на странице его быть не должно. */
+	function inColumn() {
+		return settings?.surface === 'column' || layout.docked;
+	}
+
 	function syncPanel() {
 		const existing = document.getElementById(PANEL_ID);
-		if (!layout.panelOpen || layout.docked) {
+		if (!layout.panelOpen || inColumn()) {
 			existing?.remove();
 			return;
 		}
@@ -1026,9 +1047,18 @@
 	async function reconcileLayout() {
 		try {
 			const stored = await chrome.storage.local.get({ settings: {} });
-			const next = normalizeLayout(stored?.settings?.layout);
-			if (next.panelOpen === layout.panelOpen && next.docked === layout.docked && next.snapped === layout.snapped && next.mode === layout.mode) return;
-			settings = stored.settings ?? {};
+			const nextSettings = stored?.settings ?? {};
+			const next = normalizeLayout(nextSettings.layout);
+			const sameSurface = (nextSettings.surface ?? null) === (settings?.surface ?? null);
+			if (
+				sameSurface &&
+				next.panelOpen === layout.panelOpen &&
+				next.docked === layout.docked &&
+				next.snapped === layout.snapped &&
+				next.mode === layout.mode
+			)
+				return;
+			settings = nextSettings;
 			layout = next;
 			syncPanel();
 		} catch {
