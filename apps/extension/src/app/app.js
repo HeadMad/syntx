@@ -166,8 +166,8 @@ function seedModels() {
 }
 
 function applySurface() {
-	// Отображение расширения одно — окно на странице (ифрейм, которым управляет content.js)
-	document.documentElement.dataset.surface = 'embedded';
+	// embedded — iframe окна на странице (управляет content.js), side — колонка браузера (chrome.sidePanel)
+	document.documentElement.dataset.surface = IS_EMBEDDED ? 'embedded' : 'side';
 	document.documentElement.dataset.theme = state.settings.theme;
 }
 
@@ -196,7 +196,7 @@ async function save(patch) {
 
 async function saveSettings(next) {
 	const normalized = normalizeSettings(next);
-	// геометрией окна (snapped/docked/x/y/width/height) владеет content.js — берём свежую из storage
+	// геометрией и режимом окна (mode/side/snapped/browserDock/x/y/width/height) владеют content.js и фон — берём свежие из storage
 	try {
 		const stored = await chrome.storage.local.get({ settings: {} });
 		if (stored?.settings?.layout) normalized.layout = normalizeLayout(stored.settings.layout);
@@ -239,10 +239,19 @@ function currentSettingsProjectId() {
 function renderHeader() {
 	const theme = state.settings.theme;
 	const layoutState = state.settings.layout ?? {};
+	const mode = layoutState.mode === 'sidebar' ? 'sidebar' : 'window';
+	const side = layoutState.side === 'left' ? 'left' : 'right';
+	const modeBtn = (value, iconName, title) => `
+		<button class="seg-btn ${mode === value ? 'active' : ''}" role="tab" aria-selected="${mode === value}"
+			data-action="panel-mode" data-mode="${value}" title="${esc(title)}">${icon(iconName, 20)}</button>`;
+	const tabs = `<div class="seg mode-tabs" role="tablist" aria-label="Режим окна">
+		${modeBtn('window', 'open_in_new', 'Плавающее окно на странице')}
+		${modeBtn('sidebar', 'view_sidebar', 'Режим сайдбара: прилипает к краю наплывом')}
+	</div>`;
 	const menu = menuOpen
 		? `<div class="menu-panel" role="menu">
 				<div class="menu-label">Окно расширения</div>
-				<div class="hint menu-hint">Перетаскивайте окно за шапку · размер — за любую грань или угол. У левого или правого края окно прилипает и становится боковой панелью на всю высоту; кнопка ${icon('view_sidebar', 14)} в шапке встраивает её в страницу.</div>
+				<div class="hint menu-hint">Вкладка ${icon('open_in_new', 14)} — свободное окно на странице (перетаскивайте за шапку, размер — за грани). Вкладка ${icon('view_sidebar', 14)} — сайдбар: примагничивается к краю наплывом, а кнопка ${icon('dock_to_right', 14)} в шапке встраивает окно колонкой в окно браузера.</div>
 				<div class="menu-sep"></div>
 				<button class="menu-item" role="menuitem" data-action="open-settings">
 					${icon('settings', 20)}
@@ -256,13 +265,14 @@ function renderHeader() {
 				</button>
 			</div>`
 		: '';
-	// кнопка есть только у пристыкованного к краю окна
+	// кнопка есть только у прилипшего к краю окна: выносит его в боковую колонку браузера
 	const dockBtn =
-		IS_EMBEDDED && layoutState.snapped
-			? `<button class="btn ghost icon ${layoutState.docked ? 'active' : ''}" data-action="panel-dock"
-				aria-pressed="${layoutState.docked ? 'true' : 'false'}"
-				title="${layoutState.docked ? 'Открепить от страницы' : 'Встроить в страницу'}">${icon(layoutState.docked ? 'close_fullscreen' : 'view_sidebar', 20)}</button>`
+		IS_EMBEDDED && mode === 'sidebar'
+			? `<button class="btn ghost icon" data-action="panel-dock"
+				aria-pressed="${layoutState.browserDock ? 'true' : 'false'}"
+				title="Встроить в окно браузера колонкой">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`
 			: '';
+	const closeTitle = IS_EMBEDDED ? 'Закрыть окно' : 'Закрыть боковую колонку';
 
 	return `
 		<header class="top">
@@ -273,10 +283,11 @@ function renderHeader() {
 					<span class="brand-tag">ai toolkit · extension</span>
 				</span>
 			</div>
+			${tabs}
 			<div class="head-actions">
 				${dockBtn}
 				<button class="btn ghost icon ${menuOpen ? 'active' : ''}" data-action="toggle-menu" aria-haspopup="menu" aria-expanded="${menuOpen}" title="Меню">${icon('more_vert', 20)}</button>
-				${IS_EMBEDDED ? `<button class="btn ghost icon" data-action="panel-close" title="Закрыть окно">${icon('close', 20)}</button>` : ''}
+				<button class="btn ghost icon" data-action="panel-close" title="${closeTitle}">${icon('close', 20)}</button>
 			</div>
 			${menu}
 		</header>`;
@@ -754,12 +765,22 @@ document.addEventListener('click', async (event) => {
 		return;
 	}
 	if (action === 'panel-close') {
-		postToPanel({ type: 'close' });
-		runAction('panel:close').catch(() => {});
+		if (IS_EMBEDDED) {
+			postToPanel({ type: 'close' });
+			runAction('panel:close').catch(() => {});
+		} else {
+			runAction('panel:close-side').catch(() => {});
+		}
+		return;
+	}
+	if (action === 'panel-mode') {
+		const mode = target.dataset.mode === 'sidebar' ? 'sidebar' : 'window';
+		if (IS_EMBEDDED) postToPanel({ type: 'set-mode', mode });
+		else runAction('panel:undock', { mode }).catch(() => {});
 		return;
 	}
 	if (action === 'panel-dock') {
-		postToPanel({ type: 'toggle-dock' });
+		runAction('panel:open-side').catch(() => {});
 		return;
 	}
 	if (action === 'back') {

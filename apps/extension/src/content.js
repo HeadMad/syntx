@@ -18,7 +18,7 @@
 	const BADGE_ID = 'syntx-agent-badge';
 	const PANEL_ID = 'syntx-agent-panel';
 	const PICKER_OUTLINE_ID = 'syntx-picker-outline';
-	const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, snapped: null, docked: false, panelOpen: false };
+	const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, mode: 'window', side: 'right', snapped: null, browserDock: false, panelOpen: false };
 	const MIN_PANEL_W = 320;
 	const MIN_PANEL_H = 360;
 	const SNAP_ZONE = 28; // px от левого/правого края — зона прилипания
@@ -36,23 +36,42 @@
 	const seen = new Set();
 
 	/**
-	 * Геометрия окна: x/y — угол во вьюпорте (null — по умолчанию справа сверху),
-	 * width/height — размеры плавающего окна, snapped — 'left' | 'right' (прилипло к краю, на всю высоту).
+	 * Геометрия и режим окна:
+	 * x/y — угол во вьюпорте (null — по умолчанию справа сверху), width/height — размеры плавающего окна;
+	 * mode — вкладка: 'window' (свободно перемещаемое окно на странице) | 'sidebar' (прилипшее к краю);
+	 * side — сторона для сайдбара, snapped — 'left' | 'right' (наплыв поверх страницы на всю высоту);
+	 * browserDock — окно вынесено в боковую колонку браузера (chrome.sidePanel), на странице его нет.
 	 */
 	function normalizeLayout(raw) {
 		const value = raw && typeof raw === 'object' ? raw : {};
-		const legacy = !('snapped' in value) && ['popup', 'side', 'embedded'].includes(value.mode);
+		const legacyMode = legacyLayoutMode(value);
 		let snapped = value.snapped === 'left' || value.snapped === 'right' ? value.snapped : null;
-		if (legacy && value.mode === 'embedded' && (value.side === 'left' || value.side === 'right')) snapped = value.side;
+		let mode = value.mode === 'sidebar' || value.mode === 'window' ? value.mode : null;
+		let side = value.side === 'left' || value.side === 'right' ? value.side : null;
+		if (legacyMode) {
+			mode = legacyMode === 'embedded' ? 'sidebar' : 'window';
+			if (legacyMode === 'embedded' && (value.side === 'left' || value.side === 'right')) snapped = value.side;
+		}
+		if (!mode) mode = snapped ? 'sidebar' : 'window';
+		side = side ?? snapped ?? DEFAULT_LAYOUT.side;
+		snapped = mode === 'sidebar' ? snapped ?? side : null;
 		return {
 			x: toInt(value.x, null),
 			y: toInt(value.y, null),
-			width: clampNum(toInt(value.width, legacy && value.mode === 'popup' ? 400 : DEFAULT_LAYOUT.width), MIN_PANEL_W, 1600),
+			width: clampNum(toInt(value.width, legacyMode === 'popup' ? 400 : DEFAULT_LAYOUT.width), MIN_PANEL_W, 1600),
 			height: clampNum(toInt(value.height, DEFAULT_LAYOUT.height), MIN_PANEL_H, 4000),
+			mode,
+			side,
 			snapped,
-			docked: Boolean(snapped) && value.docked === true,
-			panelOpen: legacy ? value.mode === 'embedded' && value.panelOpen === true : value.panelOpen === true
+			browserDock: mode === 'sidebar' && value.browserDock === true,
+			panelOpen: legacyMode ? legacyMode === 'embedded' && value.panelOpen === true : value.panelOpen === true
 		};
+	}
+
+	/** Старые установки хранили mode: popup | side | embedded. */
+	function legacyLayoutMode(value) {
+		if ('snapped' in value || 'mode' in value && !['popup', 'side', 'embedded'].includes(value.mode)) return null;
+		return ['popup', 'side', 'embedded'].includes(value.mode) ? value.mode : null;
 	}
 
 	function clampNum(value, min, max) {
@@ -301,19 +320,8 @@
 			});
 		}
 		wrap.dataset.snapped = value.snapped ?? '';
-		wrap.dataset.docked = value.snapped && value.docked ? '1' : '';
+		wrap.dataset.mode = value.mode ?? 'window';
 		wrap.style.borderRadius = value.snapped ? '0px' : '12px';
-		applyPageDock(value);
-	}
-
-	/** Пристыкованное окно встраивается в макет: страница сжимается на его ширину. */
-	function applyPageDock(value) {
-		const root = document.documentElement;
-		root.style.removeProperty('margin-left');
-		root.style.removeProperty('margin-right');
-		if (!value?.snapped || !value.docked) return;
-		const width = Math.round(snapWidth(value));
-		root.style.setProperty(value.snapped === 'right' ? 'margin-right' : 'margin-left', `${width}px`, 'important');
 	}
 
 	const RESIZE_CURSOR = {
@@ -425,20 +433,21 @@
 		dragState = null;
 		showSnapPreview(null);
 		document.getElementById(PANEL_ID)?.remove();
-		applyPageDock({ snapped: null, docked: false });
 		layout = normalizeLayout({ ...layout, panelOpen: false });
 		writeLayout({ panelOpen: false });
 	}
 
-	/** Встроить пристыкованное окно в страницу / вернуть поверх страницы. */
-	function toggleDock() {
+	/**
+	 * Вкладки режима: 'window' — свободно перемещаемое окно на странице,
+	 * 'sidebar' — прилипшее к краю окно-наплыв (кнопка в шапке выносит его в колонку браузера).
+	 */
+	function setMode(mode) {
+		const next = mode === 'sidebar' ? 'sidebar' : 'window';
+		layout = normalizeLayout({ ...layout, mode: next, browserDock: false, panelOpen: true });
+		syncPanel();
 		const wrap = document.getElementById(PANEL_ID);
-		if (!wrap || !layout.snapped) return false;
-		const docked = !layout.docked;
-		layout = normalizeLayout({ ...layout, docked });
-		applyGeometry(wrap, layout);
-		persistLayout({ docked });
-		return docked;
+		if (wrap) applyGeometry(wrap, layout);
+		persistLayout({ mode: layout.mode, side: layout.side, snapped: layout.snapped, browserDock: false });
 	}
 
 	function startDrag(wrap, target, event) {
@@ -465,8 +474,6 @@
 			if (!state.moved) {
 				if (Math.abs(dx) + Math.abs(dy) < 4) return;
 				state.moved = true;
-				// тянем встроенное в страницу окно — оно отрывается от макета
-				if (layout.docked) applyPageDock({ snapped: null, docked: false });
 			}
 			const vw = window.innerWidth;
 			const vh = window.innerHeight;
@@ -495,19 +502,25 @@
 			if (endEvent.pointerId !== event.pointerId) return;
 			cleanup();
 			showSnapPreview(null);
+			// примагнитили к краю — сайдбар-наплыв
 			if (state.side) {
-				applyGeometry(wrap, { ...layout, snapped: state.side, docked: false });
-				persistLayout({ snapped: state.side, docked: false });
+				const snap = { ...layout, mode: 'sidebar', side: state.side, snapped: state.side, browserDock: false };
+				layout = normalizeLayout(snap);
+				applyGeometry(wrap, layout);
+				persistLayout({ mode: 'sidebar', side: state.side, snapped: state.side, browserDock: false });
 				return;
 			}
 			if (!state.moved) {
 				applyGeometry(wrap, layout);
 				return;
 			}
+			// оторвали от края — снова свободное окно
 			const x = Math.round(parseFloat(wrap.style.left) || 0);
 			const y = Math.round(parseFloat(wrap.style.top) || 0);
-			applyGeometry(wrap, { ...layout, x, y, width: state.width, height: state.height, snapped: null, docked: false });
-			persistLayout({ x, y, width: state.width, height: state.height, snapped: null, docked: false });
+			const floating = { ...layout, mode: 'window', x, y, width: state.width, height: state.height, snapped: null, browserDock: false };
+			layout = normalizeLayout(floating);
+			applyGeometry(wrap, layout);
+			persistLayout({ mode: 'window', x, y, width: state.width, height: state.height, snapped: null, browserDock: false });
 		};
 		const cleanup = beginPointerSession(target, event, onMove, onEnd);
 	}
@@ -539,7 +552,6 @@
 				const delta = state.snapped === 'right' ? -dx : dx;
 				const width = clampNum(state.width + delta, MIN_PANEL_W, maxW);
 				wrap.style.width = `${Math.round(width)}px`;
-				if (layout.docked) applyPageDock({ ...layout, width: Math.round(width) });
 				state.changed = true;
 				return;
 			}
@@ -623,9 +635,8 @@
 
 	function syncPanel() {
 		const existing = document.getElementById(PANEL_ID);
-		if (!layout.panelOpen) {
+		if (!layout.panelOpen || layout.browserDock) {
 			existing?.remove();
-			applyPageDock({ snapped: null, docked: false });
 			return;
 		}
 		if (existing) {
@@ -948,10 +959,6 @@
 			sendResponse({ ok: true });
 			return false;
 		}
-		if (message?.type === 'content:panel-dock') {
-			sendResponse({ ok: true, docked: toggleDock() });
-			return false;
-		}
 		return false;
 	});
 
@@ -979,8 +986,8 @@
 			closePanel();
 			return;
 		}
-		if (data.type === 'toggle-dock') {
-			toggleDock();
+		if (data.type === 'set-mode') {
+			setMode(data.mode);
 			return;
 		}
 		if (data.type === 'metrics') {

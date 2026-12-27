@@ -30,12 +30,13 @@ export function normalizeUrl(url) {
  * Окно расширения одно — плавающее окно прямо на странице (iframe в content script).
  * Геометрия: x/y — левый верхний угол в пикселях вьюпорта (null — по умолчанию справа сверху),
  * width/height — размеры плавающего окна, snapped — 'left' | 'right' (прилипло к краю и
- * растянуто на всю высоту), docked — пристыкованное окно встроено в макет страницы
- * (страница сжимается на его ширину), panelOpen — открыто ли окно.
+ * растянуто на всю высоту), mode — вкладка 'window' | 'sidebar', side — сторона сайдбара,
+ * browserDock — окно вынесено в боковую колонку браузера (chrome.sidePanel),
+ * panelOpen — открыто ли окно на странице.
  */
 export const MIN_PANEL_W = 320;
 export const MIN_PANEL_H = 360;
-export const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, snapped: null, docked: false, panelOpen: false };
+export const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, mode: 'window', side: 'right', snapped: null, browserDock: false, panelOpen: false };
 
 const clampNum = (value, min, max) => Math.min(Math.max(value, min), max);
 const toInt = (value, fallback) =>
@@ -43,17 +44,27 @@ const toInt = (value, fallback) =>
 
 export function normalizeLayout(raw) {
 	const layout = raw && typeof raw === 'object' ? raw : {};
-	const legacy = !('snapped' in layout) && ['popup', 'side', 'embedded'].includes(layout.mode);
+	const legacyMode = !('snapped' in layout) && ['popup', 'side', 'embedded'].includes(layout.mode) ? layout.mode : null;
 	let snapped = layout.snapped === 'left' || layout.snapped === 'right' ? layout.snapped : null;
-	if (legacy && layout.mode === 'embedded' && (layout.side === 'left' || layout.side === 'right')) snapped = layout.side;
+	let mode = layout.mode === 'sidebar' || layout.mode === 'window' ? layout.mode : null;
+	let side = layout.side === 'left' || layout.side === 'right' ? layout.side : null;
+	if (legacyMode) {
+		mode = legacyMode === 'embedded' ? 'sidebar' : 'window';
+		if (legacyMode === 'embedded' && (layout.side === 'left' || layout.side === 'right')) snapped = layout.side;
+	}
+	if (!mode) mode = snapped ? 'sidebar' : 'window';
+	side = side ?? snapped ?? DEFAULT_LAYOUT.side;
+	snapped = mode === 'sidebar' ? snapped ?? side : null;
 	return {
 		x: toInt(layout.x, null),
 		y: toInt(layout.y, null),
-		width: clampNum(toInt(layout.width, legacy && layout.mode === 'popup' ? 400 : DEFAULT_LAYOUT.width), MIN_PANEL_W, 1600),
+		width: clampNum(toInt(layout.width, legacyMode === 'popup' ? 400 : DEFAULT_LAYOUT.width), MIN_PANEL_W, 1600),
 		height: clampNum(toInt(layout.height, DEFAULT_LAYOUT.height), MIN_PANEL_H, 4000),
+		mode,
+		side,
 		snapped,
-		docked: Boolean(snapped) && layout.docked === true,
-		panelOpen: legacy ? layout.mode === 'embedded' && layout.panelOpen === true : layout.panelOpen === true
+		browserDock: mode === 'sidebar' && layout.browserDock === true,
+		panelOpen: legacyMode ? legacyMode === 'embedded' && layout.panelOpen === true : layout.panelOpen === true
 	};
 }
 

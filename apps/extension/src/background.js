@@ -16,23 +16,70 @@ const toInt = (value, fallback) =>
 	value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? fallback : Math.round(Number(value));
 
 /**
- * Геометрия единственного отображения — плавающего окна на странице:
- * x/y — угол во вьюпорте, width/height — размеры, snapped — 'left' | 'right' (прилипло к краю), panelOpen — окно открыто.
+ * Геометрия и режим отображения:
+ * x/y — угол во вьюпорте, width/height — размеры плавающего окна,
+ * mode — 'window' (окно на странице) | 'sidebar' (сайдбар), side — сторона сайдбара,
+ * snapped — 'left' | 'right' (наплыв к краю), browserDock — окно вынесено в колонку браузера (chrome.sidePanel),
+ * panelOpen — окно на странице открыто.
  */
 function normalizeLayout(raw) {
 	const value = raw && typeof raw === 'object' ? raw : {};
-	const legacy = !('snapped' in value) && ['popup', 'side', 'embedded'].includes(value.mode);
+	const legacyMode = !('snapped' in value) && ['popup', 'side', 'embedded'].includes(value.mode) ? value.mode : null;
 	let snapped = value.snapped === 'left' || value.snapped === 'right' ? value.snapped : null;
-	if (legacy && value.mode === 'embedded' && (value.side === 'left' || value.side === 'right')) snapped = value.side;
+	let mode = value.mode === 'sidebar' || value.mode === 'window' ? value.mode : null;
+	let side = value.side === 'left' || value.side === 'right' ? value.side : null;
+	if (legacyMode) {
+		mode = legacyMode === 'embedded' ? 'sidebar' : 'window';
+		if (legacyMode === 'embedded' && (value.side === 'left' || value.side === 'right')) snapped = value.side;
+	}
+	if (!mode) mode = snapped ? 'sidebar' : 'window';
+	side = side ?? snapped ?? 'right';
+	snapped = mode === 'sidebar' ? snapped ?? side : null;
 	return {
 		x: toInt(value.x, null),
 		y: toInt(value.y, null),
-		width: clampNum(toInt(value.width, legacy && value.mode === 'popup' ? 400 : 420), MIN_PANEL_W, 1600),
+		width: clampNum(toInt(value.width, legacyMode === 'popup' ? 400 : 420), MIN_PANEL_W, 1600),
 		height: clampNum(toInt(value.height, 620), MIN_PANEL_H, 4000),
+		mode,
+		side,
 		snapped,
-		docked: Boolean(snapped) && value.docked === true,
-		panelOpen: legacy ? value.mode === 'embedded' && value.panelOpen === true : value.panelOpen === true
+		browserDock: mode === 'sidebar' && value.browserDock === true,
+		panelOpen: legacyMode ? legacyMode === 'embedded' && value.panelOpen === true : value.panelOpen === true
 	};
+}
+
+/** Колонка браузера (chrome.sidePanel): открыть и закрыть для окна/вкладки. */
+async function openSidePanel(sender) {
+	const tab = sender?.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+	const windowId = tab?.windowId;
+	if (!windowId) return { ok: false, error: 'Окно браузера не найдено' };
+	try {
+		await chrome.sidePanel.open({ windowId });
+	} catch (error) {
+		return { ok: false, error: String(error?.message ?? 'Не удалось открыть боковую колонку браузера') };
+	}
+	return { ok: true, tabId: tab.id ?? null };
+}
+
+async function closeSidePanel(sender) {
+	const tab = sender?.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+	try {
+		if (typeof chrome.sidePanel?.close === 'function') {
+			await chrome.sidePanel.close(tab?.id ? { tabId: tab.id } : { windowId: tab?.windowId });
+			return;
+		}
+	} catch {
+		/* ignore */
+	}
+	try {
+		// приём для Chrome без sidePanel.close(): выключаем панель для вкладки и включаем обратно
+		if (tab?.id) {
+			await chrome.sidePanel.setOptions({ tabId: tab.id, enabled: false });
+			await chrome.sidePanel.setOptions({ tabId: tab.id, enabled: true });
+		}
+	} catch {
+		/* ignore */
+	}
 }
 
 /** У старых установок мог остаться popup или side panel — выключаем их: остаётся только окно на странице. */
@@ -597,11 +644,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:panel-close' }).catch(() => {});
 				return { ok: true };
 			}
-			if (action === 'panel:dock') {
+			if (action === 'panel:open-side') {
+				// окно уходит в боковую колонку браузера (chrome.sidePanel), на странице его не остаётся
+				const opened = await openSidePanel(sender);
+				if (!opened.ok) return opened;
+				const state = await read();
+				const layout = normalizeLayout(state.settings?.layout);
+				const settings = {
+					...(state.settings ?? {}),
+					layout: { ...layout, mode: 'sidebar', side: layout.snapped ?? layout.side, snapped: layout.snapped ?? layout.side, browserDock: true, panelOpen: false }
+				};
+				await write({ settings });
+				if (opened.tabId) await chrome.tabs.sendMessage(opened.tabId, { type: 'content:refresh' }).catch(() => {});
+				return { ok: true };
+			}
+			if (action === 'panel:undock') {
+				// из колонки браузера обратно на страницу: вкладка «Окно» или «Сайдбар»
+				const mode = message.mode === 'sidebar' ? 'sidebar' : 'window';
+				const state = await read();
+				const layout = normalizeLayout(state.settings?.layout);
+				const next = normalizeLayout({
+					...layout,
+					mode,
+					snapped: mode === 'sidebar' ? layout.side : null,
+					browserDock: false,
+					panelOpen: true
+				});
+				await write({ settings: { ...(state.settings ?? {}), layout: next } });
+				await closeSidePanel(sender);
 				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
-				if (!tab?.id) return { ok: false };
-				const response = await chrome.tabs.sendMessage(tab.id, { type: 'content:panel-dock' }).catch(() => null);
-				return { ok: Boolean(response?.ok), docked: response?.docked };
+				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});
+				return { ok: true };
+			}
+			if (action === 'panel:close-side') {
+				const state = await read();
+				const layout = normalizeLayout(state.settings?.layout);
+				await write({ settings: { ...(state.settings ?? {}), layout: { ...layout, panelOpen: false } } });
+				await closeSidePanel(sender);
+				return { ok: true };
 			}
 			if (action === 'binding:test') {
 				const state = await read();
@@ -654,6 +734,10 @@ chrome.action.onClicked.addListener((tab) => {
 	serial(async () => {
 		const state = await read();
 		const layout = normalizeLayout(state.settings?.layout);
+		if (layout.browserDock) {
+			if (tab?.windowId) await chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+			return;
+		}
 		const settings = { ...(state.settings ?? {}), layout: { ...layout, panelOpen: !layout.panelOpen } };
 		await write({ settings });
 		if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});
