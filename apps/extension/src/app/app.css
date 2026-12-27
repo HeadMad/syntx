@@ -837,3 +837,136 @@ html[data-surface='embedded'] body {
 		max-width: 100%;
 	}
 }
+
+/* ---------- скроллбары: исчезающие и не меняющие размеры тела ---------- */
+* {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+	width: 0;
+	height: 0;
+}
+
+.scroll-thumb {
+	position: fixed;
+	top: 0;
+	right: 2px;
+	width: 8px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--c-text) 34%, transparent);
+	opacity: 0;
+	transition: opacity 180ms ease;
+	pointer-events: none;
+	z-index: 45;
+}
+
+.scroll-thumb.visible {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.scroll-thumb:hover,
+.scroll-thumb.dragging {
+	background: color-mix(in srgb, var(--c-text) 55%, transparent);
+}
+
+/* ---------- адаптивность форм под ширину окна ---------- */
+.brand-text {
+	display: block;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.brand-tag {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+html,
+body,
+#app,
+.content,
+.card,
+.field,
+.row,
+.head-row,
+.picker-row,
+.bind-card,
+.model-card,
+.log {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.input,
+.textarea,
+.select {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.picker-row .input {
+	flex: 1 1 60px;
+}
+
+.btn {
+	max-width: 100%;
+}
+
+.head-row,
+.row {
+	flex-wrap: wrap;
+}
+
+.selector-grid {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+
+.two {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+}
+
+.project-pick {
+	max-width: min(420px, 100%);
+}
+
+.menu-panel {
+	width: min(268px, calc(100vw - 16px));
+}
+
+.dict-box pre {
+	overflow-x: auto;
+	max-width: 100%;
+}
+
+.bind-title {
+	max-width: min(45%, 100%);
+}
+
+@media (max-width: 360px) {
+	.top {
+		padding: var(--sp-2);
+		gap: var(--sp-2);
+	}
+	.content {
+		padding: var(--sp-2);
+	}
+	.card {
+		padding: var(--sp-3);
+	}
+	.logo {
+		width: 28px;
+		height: 28px;
+	}
+	.brand-tag {
+		display: none;
+	}
+	.tab {
+		padding: 5px 8px;
+	}
+}

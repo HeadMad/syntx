@@ -30,6 +30,7 @@ function normalizeLayout(raw) {
 		width: clampNum(toInt(value.width, legacy && value.mode === 'popup' ? 400 : 420), MIN_PANEL_W, 1600),
 		height: clampNum(toInt(value.height, 620), MIN_PANEL_H, 4000),
 		snapped,
+		docked: Boolean(snapped) && value.docked === true,
 		panelOpen: legacy ? value.mode === 'embedded' && value.panelOpen === true : value.panelOpen === true
 	};
 }
@@ -595,6 +596,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
 				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:panel-close' }).catch(() => {});
 				return { ok: true };
+			}
+			if (action === 'panel:dock') {
+				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+				if (!tab?.id) return { ok: false };
+				const response = await chrome.tabs.sendMessage(tab.id, { type: 'content:panel-dock' }).catch(() => null);
+				return { ok: Boolean(response?.ok), docked: response?.docked };
 			}
 			if (action === 'binding:test') {
 				const state = await read();

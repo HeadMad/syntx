@@ -195,7 +195,15 @@ async function save(patch) {
 }
 
 async function saveSettings(next) {
-	state.settings = normalizeSettings(next);
+	const normalized = normalizeSettings(next);
+	// геометрией окна (snapped/docked/x/y/width/height) владеет content.js — берём свежую из storage
+	try {
+		const stored = await chrome.storage.local.get({ settings: {} });
+		if (stored?.settings?.layout) normalized.layout = normalizeLayout(stored.settings.layout);
+	} catch {
+		/* ignore */
+	}
+	state.settings = normalized;
 	await save({ settings: state.settings });
 }
 
@@ -230,11 +238,17 @@ function currentSettingsProjectId() {
 // ---------- шапка и меню ----------
 function renderHeader() {
 	const theme = state.settings.theme;
+	const layoutState = state.settings.layout ?? {};
 	const menu = menuOpen
 		? `<div class="menu-panel" role="menu">
 				<div class="menu-label">Окно расширения</div>
-				<div class="hint menu-hint">Перетаскивайте окно за шапку · размер — за любую грань или угол. У левого или правого края окно прилипает и становится боковой панелью на всю высоту.</div>
+				<div class="hint menu-hint">Перетаскивайте окно за шапку · размер — за любую грань или угол. У левого или правого края окно прилипает и становится боковой панелью на всю высоту; кнопка ${icon('view_sidebar', 14)} в шапке встраивает её в страницу.</div>
 				<div class="menu-sep"></div>
+				<button class="menu-item" role="menuitem" data-action="open-settings">
+					${icon('settings', 20)}
+					<span class="grow">Настройки</span>
+					${icon('chevron_right', 18)}
+				</button>
 				<button class="menu-item" role="menuitemcheckbox" aria-checked="${theme === 'dark'}" data-action="toggle-theme">
 					${icon(theme === 'dark' ? 'dark_mode' : 'light_mode', 20)}
 					<span class="grow">Тёмная тема</span>
@@ -242,20 +256,27 @@ function renderHeader() {
 				</button>
 			</div>`
 		: '';
+	// кнопка есть только у пристыкованного к краю окна
+	const dockBtn =
+		IS_EMBEDDED && layoutState.snapped
+			? `<button class="btn ghost icon ${layoutState.docked ? 'active' : ''}" data-action="panel-dock"
+				aria-pressed="${layoutState.docked ? 'true' : 'false'}"
+				title="${layoutState.docked ? 'Открепить от страницы' : 'Встроить в страницу'}">${icon(layoutState.docked ? 'close_fullscreen' : 'view_sidebar', 20)}</button>`
+			: '';
 
 	return `
 		<header class="top">
 			<div class="brand">
 				<span class="logo" aria-hidden="true">S</span>
-				<span>
+				<span class="brand-text">
 					<span class="brand-name" style="display:block">SYNTAX</span>
 					<span class="brand-tag">ai toolkit · extension</span>
 				</span>
 			</div>
 			<div class="head-actions">
-				<button class="btn ghost icon ${view.name === 'settings' ? 'active' : ''}" data-action="open-settings" title="Настройки">${icon('settings', 20)}</button>
-				${IS_EMBEDDED ? `<button class="btn ghost icon" data-action="panel-close" title="Свернуть окно">${icon('close', 20)}</button>` : ''}
+				${dockBtn}
 				<button class="btn ghost icon ${menuOpen ? 'active' : ''}" data-action="toggle-menu" aria-haspopup="menu" aria-expanded="${menuOpen}" title="Меню">${icon('more_vert', 20)}</button>
+				${IS_EMBEDDED ? `<button class="btn ghost icon" data-action="panel-close" title="Закрыть окно">${icon('close', 20)}</button>` : ''}
 			</div>
 			${menu}
 		</header>`;
@@ -297,7 +318,7 @@ function renderListView() {
 			<div class="hint">
 				1. Привяжите проект к странице чата — расширение цепляется к полю ввода и ответам на этой странице.<br />
 				2. В конце ответа нейросеть пишет блок <span class="mono">\`\`\`syntx</span> с командой <span class="mono">next</span> — расширение само отправит следующий шаг.<br />
-				3. Селекторы, модели, промпты и оркестратор настраиваются в ${icon('settings', 14)} настройках.
+				3. Селекторы, модели, промпты и оркестратор настраиваются в меню ${icon('more_vert', 14)} «Настройки».
 			</div>
 		</div>`;
 }
@@ -469,6 +490,67 @@ function render() {
 		${message ? `<div class="toast">${esc(message)}</div>` : ''}
 	`;
 	updateTicker();
+	postPanelMetrics();
+	updateScrollThumb(false);
+}
+
+// ---------- исчезающий скроллбар: не занимает место в макете ----------
+let scrollThumb = null;
+let scrollFade = null;
+let scrollDrag = null;
+
+function scrollMetrics() {
+	const scroller = document.scrollingElement ?? document.documentElement;
+	const track = scroller.clientHeight;
+	const total = scroller.scrollHeight;
+	if (total <= track + 1) return null;
+	const thumb = Math.max(28, Math.round((track / total) * track));
+	const max = total - track;
+	return { scroller, track, thumb, max, top: Math.round((scroller.scrollTop / max) * (track - thumb)) };
+}
+
+function updateScrollThumb(show = true) {
+	if (!scrollThumb) {
+		if (!show) return;
+		const info = scrollMetrics();
+		if (!info) return;
+		scrollThumb = document.createElement('div');
+		scrollThumb.className = 'scroll-thumb';
+		scrollThumb.setAttribute('aria-hidden', 'true');
+		scrollThumb.addEventListener('pointerdown', (event) => {
+			const info = scrollMetrics();
+			if (!info) return;
+			event.preventDefault();
+			scrollThumb.setPointerCapture(event.pointerId);
+			scrollDrag = { startY: event.clientY, startTop: info.scroller.scrollTop, max: info.max, span: info.track - info.thumb };
+			scrollThumb.classList.add('dragging');
+		});
+		scrollThumb.addEventListener('pointermove', (event) => {
+			if (!scrollDrag) return;
+			const info = scrollMetrics();
+			if (!info) return;
+			const ratio = scrollDrag.span > 0 ? (event.clientY - scrollDrag.startY) / scrollDrag.span : 0;
+			info.scroller.scrollTop = scrollDrag.startTop + ratio * scrollDrag.max;
+		});
+		const stop = () => {
+			scrollDrag = null;
+			scrollThumb?.classList.remove('dragging');
+		};
+		scrollThumb.addEventListener('pointerup', stop);
+		scrollThumb.addEventListener('pointercancel', stop);
+		document.documentElement.appendChild(scrollThumb);
+	}
+	const info = scrollMetrics();
+	if (!info) {
+		scrollThumb.classList.remove('visible');
+		return;
+	}
+	scrollThumb.style.height = `${info.thumb}px`;
+	scrollThumb.style.transform = `translateY(${info.top}px)`;
+	if (!show) return;
+	scrollThumb.classList.add('visible');
+	clearTimeout(scrollFade);
+	scrollFade = setTimeout(() => scrollThumb?.classList.remove('visible'), 900);
 }
 
 function updateTicker() {
@@ -559,6 +641,26 @@ async function openBinding(binding) {
 	} else {
 		await chrome.tabs.create({ url: binding.url });
 	}
+}
+
+/** Команды content.js (родителю iframe): закрыть окно, встроить в страницу, размеры шапки. */
+function postToPanel(payload) {
+	if (!IS_EMBEDDED || window.parent === window) return;
+	window.parent.postMessage({ source: 'syntx-panel', ...payload }, '*');
+}
+
+function postPanelMetrics() {
+	if (!IS_EMBEDDED || window.parent === window) return;
+	const actions = document.querySelector('.head-actions');
+	const header = document.querySelector('header.top');
+	if (!actions || !header) return;
+	const actionsRect = actions.getBoundingClientRect();
+	const headerRect = header.getBoundingClientRect();
+	postToPanel({
+		type: 'metrics',
+		headerRight: Math.ceil(window.innerWidth - actionsRect.left + 6),
+		headerHeight: Math.ceil(headerRect.height)
+	});
 }
 
 async function runAction(action, extra = {}) {
@@ -652,7 +754,12 @@ document.addEventListener('click', async (event) => {
 		return;
 	}
 	if (action === 'panel-close') {
-		await runAction('panel:close');
+		postToPanel({ type: 'close' });
+		runAction('panel:close').catch(() => {});
+		return;
+	}
+	if (action === 'panel-dock') {
+		postToPanel({ type: 'toggle-dock' });
 		return;
 	}
 	if (action === 'back') {
@@ -886,6 +993,9 @@ document.addEventListener('input', (event) => {
 	const input = event.target;
 	if (input.id === 'first-task') firstTask = input.value;
 });
+
+window.addEventListener('scroll', () => updateScrollThumb(true), { passive: true });
+window.addEventListener('resize', () => updateScrollThumb(false));
 
 chrome.storage.onChanged.addListener((_changes, area) => {
 	if (area === 'local') load();

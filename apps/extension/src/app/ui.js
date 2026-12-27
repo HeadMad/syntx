@@ -30,11 +30,12 @@ export function normalizeUrl(url) {
  * Окно расширения одно — плавающее окно прямо на странице (iframe в content script).
  * Геометрия: x/y — левый верхний угол в пикселях вьюпорта (null — по умолчанию справа сверху),
  * width/height — размеры плавающего окна, snapped — 'left' | 'right' (прилипло к краю и
- * растянуто на всю высоту), panelOpen — открыто ли окно.
+ * растянуто на всю высоту), docked — пристыкованное окно встроено в макет страницы
+ * (страница сжимается на его ширину), panelOpen — открыто ли окно.
  */
 export const MIN_PANEL_W = 320;
 export const MIN_PANEL_H = 360;
-export const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, snapped: null, panelOpen: false };
+export const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, snapped: null, docked: false, panelOpen: false };
 
 const clampNum = (value, min, max) => Math.min(Math.max(value, min), max);
 const toInt = (value, fallback) =>
@@ -51,6 +52,7 @@ export function normalizeLayout(raw) {
 		width: clampNum(toInt(layout.width, legacy && layout.mode === 'popup' ? 400 : DEFAULT_LAYOUT.width), MIN_PANEL_W, 1600),
 		height: clampNum(toInt(layout.height, DEFAULT_LAYOUT.height), MIN_PANEL_H, 4000),
 		snapped,
+		docked: Boolean(snapped) && layout.docked === true,
 		panelOpen: legacy ? layout.mode === 'embedded' && layout.panelOpen === true : layout.panelOpen === true
 	};
 }

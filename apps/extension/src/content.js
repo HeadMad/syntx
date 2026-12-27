@@ -18,12 +18,12 @@
 	const BADGE_ID = 'syntx-agent-badge';
 	const PANEL_ID = 'syntx-agent-panel';
 	const PICKER_OUTLINE_ID = 'syntx-picker-outline';
-	const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, snapped: null, panelOpen: false };
+	const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, snapped: null, docked: false, panelOpen: false };
 	const MIN_PANEL_W = 320;
 	const MIN_PANEL_H = 360;
 	const SNAP_ZONE = 28; // px от левого/правого края — зона прилипания
 	const DRAG_HEADER_H = 54; // высота шапки iframe, за которую тянем окно
-	const DRAG_HEADER_RIGHT = 112; // справа в шапке — кнопки, их не перекрываем
+	const DRAG_HEADER_RIGHT = 96; // справа в шапке — кнопки, их не перекрываем (уточняется из iframe)
 
 	let binding = null;
 	let project = null;
@@ -50,6 +50,7 @@
 			width: clampNum(toInt(value.width, legacy && value.mode === 'popup' ? 400 : DEFAULT_LAYOUT.width), MIN_PANEL_W, 1600),
 			height: clampNum(toInt(value.height, DEFAULT_LAYOUT.height), MIN_PANEL_H, 4000),
 			snapped,
+			docked: Boolean(snapped) && value.docked === true,
 			panelOpen: legacy ? value.mode === 'embedded' && value.panelOpen === true : value.panelOpen === true
 		};
 	}
@@ -300,7 +301,19 @@
 			});
 		}
 		wrap.dataset.snapped = value.snapped ?? '';
+		wrap.dataset.docked = value.snapped && value.docked ? '1' : '';
 		wrap.style.borderRadius = value.snapped ? '0px' : '12px';
+		applyPageDock(value);
+	}
+
+	/** Пристыкованное окно встраивается в макет: страница сжимается на его ширину. */
+	function applyPageDock(value) {
+		const root = document.documentElement;
+		root.style.removeProperty('margin-left');
+		root.style.removeProperty('margin-right');
+		if (!value?.snapped || !value.docked) return;
+		const width = Math.round(snapWidth(value));
+		root.style.setProperty(value.snapped === 'right' ? 'margin-right' : 'margin-left', `${width}px`, 'important');
 	}
 
 	const RESIZE_CURSOR = {
@@ -391,16 +404,41 @@
 	function persistLayout(patch) {
 		layout = normalizeLayout({ ...layout, ...patch, panelOpen: true });
 		clearTimeout(saveTimer);
-		saveTimer = setTimeout(async () => {
-			try {
-				const stored = await chrome.storage.local.get({ settings: {} });
-				const next = { ...(stored.settings ?? {}) };
-				next.layout = normalizeLayout({ ...next.layout, ...patch, panelOpen: true });
-				await chrome.storage.local.set({ settings: next });
-			} catch {
-				/* ignore */
-			}
-		}, 60);
+		saveTimer = setTimeout(() => writeLayout({ ...patch, panelOpen: true }), 60);
+	}
+
+	async function writeLayout(patch) {
+		try {
+			const stored = await chrome.storage.local.get({ settings: {} });
+			const next = { ...(stored.settings ?? {}) };
+			next.layout = normalizeLayout({ ...normalizeLayout(next.layout), ...patch });
+			await chrome.storage.local.set({ settings: next });
+		} catch {
+			/* ignore */
+		}
+	}
+
+	/** Закрыть окно: убрать со страницы, вернуть макету полную ширину, запомнить «закрыто». */
+	function closePanel() {
+		clearTimeout(saveTimer);
+		saveTimer = null;
+		dragState = null;
+		showSnapPreview(null);
+		document.getElementById(PANEL_ID)?.remove();
+		applyPageDock({ snapped: null, docked: false });
+		layout = normalizeLayout({ ...layout, panelOpen: false });
+		writeLayout({ panelOpen: false });
+	}
+
+	/** Встроить пристыкованное окно в страницу / вернуть поверх страницы. */
+	function toggleDock() {
+		const wrap = document.getElementById(PANEL_ID);
+		if (!wrap || !layout.snapped) return false;
+		const docked = !layout.docked;
+		layout = normalizeLayout({ ...layout, docked });
+		applyGeometry(wrap, layout);
+		persistLayout({ docked });
+		return docked;
 	}
 
 	function startDrag(wrap, target, event) {
@@ -427,6 +465,8 @@
 			if (!state.moved) {
 				if (Math.abs(dx) + Math.abs(dy) < 4) return;
 				state.moved = true;
+				// тянем встроенное в страницу окно — оно отрывается от макета
+				if (layout.docked) applyPageDock({ snapped: null, docked: false });
 			}
 			const vw = window.innerWidth;
 			const vh = window.innerHeight;
@@ -456,8 +496,8 @@
 			cleanup();
 			showSnapPreview(null);
 			if (state.side) {
-				applyGeometry(wrap, { ...layout, snapped: state.side });
-				persistLayout({ snapped: state.side });
+				applyGeometry(wrap, { ...layout, snapped: state.side, docked: false });
+				persistLayout({ snapped: state.side, docked: false });
 				return;
 			}
 			if (!state.moved) {
@@ -466,8 +506,8 @@
 			}
 			const x = Math.round(parseFloat(wrap.style.left) || 0);
 			const y = Math.round(parseFloat(wrap.style.top) || 0);
-			applyGeometry(wrap, { ...layout, x, y, width: state.width, height: state.height, snapped: null });
-			persistLayout({ x, y, width: state.width, height: state.height, snapped: null });
+			applyGeometry(wrap, { ...layout, x, y, width: state.width, height: state.height, snapped: null, docked: false });
+			persistLayout({ x, y, width: state.width, height: state.height, snapped: null, docked: false });
 		};
 		const cleanup = beginPointerSession(target, event, onMove, onEnd);
 	}
@@ -495,8 +535,11 @@
 				// у прилипшего окна тянется только внутренняя грань — меняется ширина
 				if (dir !== (state.snapped === 'left' ? 'e' : 'w')) return;
 				const maxW = Math.max(MIN_PANEL_W, Math.min(900, Math.round(vw * 0.6)));
-				const width = clampNum(state.width + dx, MIN_PANEL_W, maxW);
+				// у окна справа внутренняя грань — левая: тянем влево (dx < 0) — окно становится шире
+				const delta = state.snapped === 'right' ? -dx : dx;
+				const width = clampNum(state.width + delta, MIN_PANEL_W, maxW);
 				wrap.style.width = `${Math.round(width)}px`;
+				if (layout.docked) applyPageDock({ ...layout, width: Math.round(width) });
 				state.changed = true;
 				return;
 			}
@@ -582,6 +625,7 @@
 		const existing = document.getElementById(PANEL_ID);
 		if (!layout.panelOpen) {
 			existing?.remove();
+			applyPageDock({ snapped: null, docked: false });
 			return;
 		}
 		if (existing) {
@@ -900,12 +944,12 @@
 			return true;
 		}
 		if (message?.type === 'content:panel-close') {
-			chrome.storage.local.get({ settings: {} }).then((stored) => {
-				const next = { ...(stored.settings ?? {}) };
-				next.layout = { ...normalizeLayout(next.layout), panelOpen: false };
-				chrome.storage.local.set({ settings: next });
-			});
+			closePanel();
 			sendResponse({ ok: true });
+			return false;
+		}
+		if (message?.type === 'content:panel-dock') {
+			sendResponse({ ok: true, docked: toggleDock() });
 			return false;
 		}
 		return false;
@@ -922,6 +966,31 @@
 		}
 		// селекторы могли изменить в настройках — перечитываем привязку из фона
 		if (changes.bindings) refreshBinding().then(applyBindingState);
+	});
+
+	// кнопки в шапке iframe: закрыть окно, встроить в страницу, размеры шапки для полосы перетаскивания
+	window.addEventListener('message', (event) => {
+		const data = event?.data;
+		if (!data || data.source !== 'syntx-panel') return;
+		const wrap = document.getElementById(PANEL_ID);
+		const iframe = wrap?.querySelector('iframe');
+		if (!iframe || event.source !== iframe.contentWindow) return;
+		if (data.type === 'close') {
+			closePanel();
+			return;
+		}
+		if (data.type === 'toggle-dock') {
+			toggleDock();
+			return;
+		}
+		if (data.type === 'metrics') {
+			const drag = wrap.querySelector('[data-syntx-drag]');
+			if (!drag) return;
+			const right = Number(data.headerRight);
+			const height = Number(data.headerHeight);
+			if (Number.isFinite(right) && right > 0) drag.style.right = `${Math.round(right)}px`;
+			if (Number.isFinite(height) && height > 0) drag.style.height = `${Math.round(height)}px`;
+		}
 	});
 
 	// при смене размера окна держим окно внутри вьюпорта
