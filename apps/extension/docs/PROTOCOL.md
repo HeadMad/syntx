@@ -112,6 +112,7 @@
 - **Конец генерации.** У Syntx у ответа есть `processing`: пока идёт ответ — `.bot-text-message[processing="true"]`,
   по завершении — `processing="false"`. Это надёжнее, чем ждать исчезновения кнопки «стоп».
   Итог читаем из `[data-cy=bot-message-text]` последнего `.chat-message[data-is-bot="true"]`.
+- **Пресеты модели** (уровень 2 `customSelect`): поповер `.model-select-popper` тоже в `body` (открыт — `aria-hidden="false"`, закрыт — `display: none`), список `[data-cy=model-select-list]`, опции `button.model-select__item`; сопоставлять по тексту (`.model-select__item-label` = имя модели), не по слагу — у части моделей в `data-cy` дата. Бесплатные — `[data-cy=model-free]`.
 - **Поповеры в DOM постоянно.** Закрытый поповер `el-select` висит в `body` с `display: none` и
   `aria-hidden="true"` — брать только видимые, иначе покликаешь по скрытой опции.
 - **Динамические `data-cy`.** У вложений `data-cy="upload-files-btn:20"` (счётчик) — не использовать,
