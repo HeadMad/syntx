@@ -50,11 +50,12 @@
           "option": { "by": "attr", "attr": "data-cy", "value": "ai-claude" },
           "current": "[data-cy=ai-select-dialog-dropdown-menu] .dialog-ai-select__option-label" },
         { "open": "[data-cy=model-select-value]",
-          "item": "[role=option]",
-          "option": { "by": "contains", "value": "Haiku 5.5" },
+          "list": "[data-cy=model-select-list]",
+          "item": "button.model-select__item",
+          "option": { "by": "text", "value": "{{model}}" },
           "current": "[data-cy=model-select-value] .model-select__value-label" }
-      ], "models": ["Claude Haiku 5.5", "Claude Sonnet 5"], "wait": 600,
-      "note": "уровень 1 — семейство: data-cy=ai-claude|ai-chatgpt|ai-gemini|ai-grok|ai-deepseek|ai-perplexity|ai-qwen|ai-zai|ai-kimi; уровень 2 — пресет, его список ещё не снят" },
+      ], "models": ["Claude Haiku 5.5", "Claude Sonnet 5.6"], "wait": 600,
+      "note": "уровень 1 — семейство: data-cy=ai-claude|ai-chatgpt|ai-gemini|ai-grok|ai-deepseek|ai-perplexity|ai-qwen|ai-zai|ai-kimi; уровень 2 — пресет: button.model-select__item, вариант {{model}} = имя модели; data-cy — слаг (model-select-item-claude-haiku-5-5)" },
 
     { "key": "modelFilter", "label": "Фильтр моделей", "kind": "toggle",
       "selector": "[data-cy=model-filter]", "state": "class", "stateOn": "model-filter--open",
@@ -164,6 +165,16 @@
 класс `is-active` (переопределяется `stateOn`), читается по тому же `selector`. Используется
 для мультифильтров (`.model-filter__chip`).
 
+**Последний уровень.** Уровни `select` идут по порядку; в **последнем** уровне `option.value`
+(или `option.selector` у `template`) получает подставленное имя выбранной модели — `{{model}}`
+(например `{"by":"text","value":"{{model}}"}`). На промежуточных уровнях — фиксированное значение
+(`{"by":"attr","attr":"data-cy","value":"ai-claude"}`). Опции, где `option.value` равен самому
+`{{model}}`, не нужен слаг: `by:"text"` сравнивает нормализованный текст опции с именем модели.
+Запасной путь для Syntx — `data-cy` у пресетов равен слагу имени (`Claude Haiku 5.5` →
+`model-select-item-claude-haiku-5-5`, регистр низа, точка/пробел → `-`), но у версионированных
+моделей слаг содержит дату (`claude-haiku-4-5-20251001`), поэтому основной матч — `by:"text"`.
+Свободные/платные не путать: бесплатные помечены `[data-cy=model-free]` внутри опции.
+
 **Подвиды кастомного селекта** (`variant`, по умолчанию `dropdown`):
 
 | `variant` | разметка | как выбрать |
@@ -236,7 +247,9 @@
 | **семейство модели** | `[data-cy=ai-select-dialog-dropdown-menu]` (Element Plus `el-select`) | клик по `.el-select__wrapper`, значение — `.dialog-ai-select__option-label` |
 | **поповер семейств** | `.el-popper.model-dropdown-popper.ai-select-popper` → `.el-select-dropdown` → `ul.el-select-dropdown__list[role=listbox]` | **телепорт в `body`**; закрытый поповер висит в DOM с `display: none` и `aria-hidden="true"` — брать только видимый |
 | опции семейств | `li.el-select-dropdown__item[role=option]` | `data-cy="ai-claude" \| ai-chatgpt \| ai-gemini \| ai-grok \| ai-deepseek \| ai-perplexity \| ai-qwen \| ai-zai \| ai-kimi`; подпись — `.ai-select__option-label`; выбранная — `.is-selected` |
-| **пресет модели** | `[data-cy=model-select-value]` (`button.model-select__value`) | значение — `.model-select__value-label`, бейдж «бесплатно» — `[data-cy=model-free]`; список пресетов **ещё не снят** (уточнить `probe mode:options`) |
+| **пресет модели** | `[data-cy=model-select-value]` (`button.model-select__value`) | значение — `.model-select__value-label`; список пресетов — `.el-popper.model-select-popper` (`position: fixed`, телепорт в `body`, открытый `aria-hidden="false"`, закрытый `display: none`) → `.model-select__list[data-cy=model-select-list]` |
+| опции пресетов | `button.model-select__item[data-cy="model-select-item-<слаг>"]` | имя — `.model-select__item-label`, выбранная — `.model-select__item--selected`, бесплатная — `[data-cy=model-free]`, рейтинг — `[data-cy=model-performance]` (`.performance__dot--filled` × 1…4); матчить по тексту опции = имени модели |
+| слаги пресетов Claude | `claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-fable-5-1`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` (беспл., выбран по умолч.), `claude-fable-5`, `claude-sonnet-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-haiku-4-5-20251001` (беспл.) | дата в слаге только у `haiku-4-5` — ещё довод матчить `by:"text"` |
 | тумблеры «Возможности» | `[data-cy=toggle-llm-capability-thinking]`, `…-planning` | состояние — `input.el-switch__input[aria-checked]`, класс `is-checked` на `.el-switch` |
 | тумблеры «Инструменты» | `[data-cy=toggle-llm-tool-search]`, `-code`, `-shell`, `-files`, `-charts` | то же; `shell` и `files` в снятом состоянии включены |
 | «Deep research» | `[data-cy=toggle-llm-deep-research]` | тот же `el-switch`, лежит в композере |
@@ -258,12 +271,14 @@
 | сообщение | `.chat-message[data-id][data-is-bot="true\|false"]` | `data-is-bot` — кто автор |
 | сообщение юзера | `.chat-message__item--right` | текст `[data-cy=user-message-text-item]` → `.default-message__markdown`; кнопки `[data-cy=user-message-copy-btn]`, `[data-cy=user-message-delete-btn]` |
 | ответ ИИ | `.bot-text-message.chat-message__item--left` | тело `[data-cy=bot-message-text]` (`.markdown-renderer.html-content`) |
-| **конец генерации** | `.bot-text-message[processing="false"]` | пока идёт — `processing="true"`; готовый признак завершения стрима |
+| **конец генерации** | нет `[data-cy=chat-input-stop-btn]` **и** есть `[data-cy=chat-input-send-btn]` | дубль-признак: `.bot-text-message[processing="false"]`; пока идёт — `processing="true"`, send скрыт, показан stop |
+| **можно отправлять** | `[data-cy=chat-input-send-btn]:not(.is-disabled)` / `aria-disabled="false"` | проверять перед `fill`/клик по `send`; ждать, пока stop исчезнет |
 | блоки инструментов | `.message-block[data-cy=tool-call-block][data-tool=run_shell]`, `[data-cy=file-block]` | внутри `pwd; ls -a`, заголовки «Shell» / «Чтение файла», статус `_done` |
 | действия над ответом | `[data-cy=bot-message-copy-btn]`, `[data-cy=bot-message-favorite-btn]`, `[data-cy=bot-message-dropdown-btn]` | удаление — в дропдауне: `[data-cy=bot-message-dropdown-delete-btn]` (два клика) |
 | время | `.bot-message-action-bar__timestamp`, `.default-message__created-at` | |
 | поле ввода | `textarea[data-cy=chat-input-prompt]` | `textarea.textarea-input`, placeholder «Напишите ваш промпт...»; значение приходит и в атрибуте `value` |
-| отправить | `button[data-cy=chat-input-send-btn]` | `button.send-actions__send`; во время генерации превращается в стоп — уточнить `data-cy` |
+| отправить | `button.send-actions__send[data-cy=chat-input-send-btn]` | `aria-disabled="false"`, когда можно отправлять; во время генерации **скрыт** (вместо него — «стоп») |
+| стоп | `button.send-actions__stop[data-cy=chat-input-stop-btn]` | виден только во время генерации; клик -&gt; остановить |
 | вложения | `.upload-actions input[type=file]` | `data-cy="upload-files-btn:20"` — **динамический суффикс**, не использовать |
 | голос | `[data-cy=start-voice-recording-btn]` | |
 | лимит | `[data-cy=limit-tag-btn]` | кольцо прогресса `el-progress--circle` |

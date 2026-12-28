@@ -109,9 +109,14 @@
 - **Кнопка «Подтвердить» — необязательная.** В Syntx на широком экране её нет, а в модалке выбор
   применяется сразу, кнопка лишь закрывает диалог. Движок **не ждёт** подтверждения: успех — это
   изменившийся `current`/`state` у поля (`select`/`toggle`), а не `click` по `confirm`.
-- **Конец генерации.** У Syntx у ответа есть `processing`: пока идёт ответ — `.bot-text-message[processing="true"]`,
-  по завершении — `processing="false"`. Это надёжнее, чем ждать исчезновения кнопки «стоп».
-  Итог читаем из `[data-cy=bot-message-text]` последнего `.chat-message[data-is-bot="true"]`.
+- **Конец генерации — два независимых признака.** (а) кнопки: пока идёт ответ — видна `[data-cy=chat-input-stop-btn]`
+  (`.send-actions__stop`), а `[data-cy=chat-input-send-btn]` скрыта; по завершении — наоборот, stop исчезает и
+  возвращается send (`aria-disabled="false"`). (б) у ответа: `.bot-text-message[processing="true"]` → `processing="false"`.
+  Ждать: `stop` отсутствует **и** (если поле есть) `processing="false"`. Итог читаем из `[data-cy=bot-message-text]`
+  последнего `.chat-message[data-is-bot="true"]`.
+- **Готовность ввода.** Перед `fill`/`click send` убедиться: `[data-cy=chat-input-send-btn]` присутствует и не
+  `aria-disabled="true"`, а `[data-cy=chat-input-stop-btn]` отсутствует. Если stop на месте — ещё идёт прошлый ответ:
+  ждать (или `stop` по таймауту), промпт не дописывать.
 - **Пресеты модели** (уровень 2 `customSelect`): поповер `.model-select-popper` тоже в `body` (открыт — `aria-hidden="false"`, закрыт — `display: none`), список `[data-cy=model-select-list]`, опции `button.model-select__item`; сопоставлять по тексту (`.model-select__item-label` = имя модели), не по слагу — у части моделей в `data-cy` дата. Бесплатные — `[data-cy=model-free]`.
 - **Поповеры в DOM постоянно.** Закрытый поповер `el-select` висит в `body` с `display: none` и
   `aria-hidden="true"` — брать только видимые, иначе покликаешь по скрытой опции.
