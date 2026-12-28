@@ -1,29 +1,28 @@
 # STATE
 
-## Сделано — наборы селекторов как отдельные сущности + мастер «Тестовый чат»
-- `docs/PROFILES.md` → **`docs/SELECTORS.md`** (профилей больше нет).
-- **Набор селекторов** — отдельная сущность библиотеки (`id`, `name`, `rev`, `fields[]`, `extract?`,
-  `caps?`), **не привязан к странице**; проект назначает себе `project.selectorSet` (селект в карточке
-  проекта: «Редактировать» — общий набор, «Создать свой» — копия). Без набора — автоопределение.
-- **Поля гибкие**: список `fields: [{key,label,kind,selector,required?,multi?,note?,value?,item?,models?}]`,
-  в редакторе «+ поле» / крестик / переставить; well-known ключи `composer, send, stop, messages,
-  assistant, answer, newChat, model`; свои ключи — `{{field.<key>}}`, `probe`, `bind`. `required` с `×0` →
-  поле на автоопределении + жёлтая пометка «набор неполный».
-- **Миграция**: `bindings[projectId][].selectors` (`input/send/canvas/user/assistant/model/modelOption`) →
-  набор `custom-<projectId>`; `bindings` остаются списком страниц без селекторов.
-- **Мастер «Тестовый чат»** (`SELECTORS.md` §5): выбираем сервис → расширение открывает новую вкладку +
-  панель мастера, даёт текст-инструкцию для ИИ; ИИ в ответе шлёт `<<<syntx>>>` с `markup` / `probe` /
-  `bind` / `ask{pick}` / `done`; мастер кнопками «Прислать разметку» (вставляет `<<<syntx-html gen of>`,
-  ≤ 4 КБ), «Проверить», «Проверить и записать», пикером (`picked: {key, selector, html}`); черновик →
-  «Проверить все» → «Сохранить» (`rev++`, `by:"wizard"`). ≤ 30 ходов, только чтение DOM + запись поля.
-- **PROTOCOL.md**: §2.3 дополнен `markup`/`ask`/`done`, `bind` — в набор проекта; ссылки и §9/§10 п.3
-  переписаны; добавлено, что тот же протокол у мастера и у авто-`debug`.
-- Прочее: `README.md` расширения, журнал решений в `PROJECT.md`.
+## Сделано — кастомные контролы в наборах селекторов: `select` (модель), `toggle`, `tabs`
+- Скрин Syntx: «Выбор модели» — не `<select>`, а **два кастомных дропдауна** (семейство `Claude` → пресет
+  `Claude Haiku 5.5`), ниже «Возможности» (`Размышление`, `Планирование`) и «Инструменты» (`Поиск в
+  интернете`, `Интерпретатор кода`, `Терминал`, `Файлы`, `Графики`) — тумблеры, «Системный промпт» — textarea
+  + вкладки «Общий / Для модели».
+- `SELECTORS.md` §2.1 (новый): `kind: select` с `levels[{open, list, option, current}]`; алгоритм — открыть →
+  ждать `list` (до `wait`=600 мс) → видимые опции (`[role=option]`, `li`, `button`, `aria-disabled!=true`) →
+  сопоставить `attr` → `template` → `text` → `contains` (нормализация: trim, пробелы, срезать `∞`/`%`/цены) →
+  клик → ждать, что `current` содержит метку (до `wait×3`) → следующий уровень → `Escape`; провал —
+  `select-failed` + `errors.shown:[…]`. `models` — допустимые значения, в задаче ищем без регистра/подстрокой.
+- `kind: toggle`: `selector` + `state` (`aria-checked`|`data-state`|`class`); клик → перечитать → `toggle-failed`.
+  `kind: tabs`: `options[{value,selector}]` по `aria-selected`. Пример набора Syntx в §2 обновлён
+  (`model`, `thinking`, `planning`, `web`, `terminal`, `sysPrompt`, `sysScope`).
+- `probe` теперь `mode: count|text|state|options` — `options` раскрывает список, отдаёт подписи и закрывает
+  `Escape` (клик разрешён только в этом режиме). Мастер: кнопка «Прочитать опции». Редактор набора умеет
+  levels/state/options.
+- `PROTOCOL.md`: §2.3 — новые пояснения и `probe`; новая **§2.4** «Действия с полями набора» — `fill`,
+  `click`, `select`, `toggle`, `switch` (в debug/мастере запрещены, кроме `probe`); §9 — `src/sets/controls.js`;
+  §10 п.2 переписан под кастомный дропдаун.
 
 ## Изменённые файлы
-- `apps/extension/docs/SELECTORS.md` (переименован из PROFILES.md, переписан),
-  `apps/extension/docs/PROTOCOL.md`, `apps/extension/README.md`, `PROJECT.md`.
+- `apps/extension/docs/SELECTORS.md`, `apps/extension/docs/PROTOCOL.md`, `PROJECT.md`.
 
 ## Следующий шаг
-- Код: `src/sets/` (схема набора, редактор полей, picker, probe) → `src/wizard/` (панель + парсер
-  `markup/probe/bind/ask/done` + вставка `<<<syntx-html>>>`) → миграция `bindings[].selectors`.
+- Код: `src/sets/controls.js` (select-каскад, toggle, tabs, нормализация опций) + `probe mode:options`
+  → затем `src/wizard/` и миграция `bindings[].selectors`.

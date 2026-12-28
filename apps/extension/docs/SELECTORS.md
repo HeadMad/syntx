@@ -37,9 +37,25 @@
     { "key": "assistant", "label": "Ответы ИИ",          "kind": "list",     "selector": "[data-role=assistant]",    "required": true },
     { "key": "answer",    "label": "Последний ответ",    "kind": "block",    "selector": "[data-role=assistant]:last-child" },
     { "key": "newChat",   "label": "Новый чат",          "kind": "button",   "selector": "button[data-testid=new-chat]" },
-    { "key": "model",     "label": "Переключатель модели", "kind": "menu",   "selector": "button[data-model-picker]",
-      "value": "[data-model-current]", "item": "[data-model='{{model}}']", "models": ["fast", "smart", "vision"] },
-    { "key": "price",     "label": "Цена позиции",       "kind": "text",     "selector": "[data-price]" }
+    { "key": "model",     "label": "Модель", "kind": "select",
+      "levels": [
+        { "open": "button[data-family-picker]", "list": "[role=listbox]",
+          "option": { "by": "text", "value": "Claude" },  "current": "button[data-family-picker] .value" },
+        { "open": "button[data-preset-picker]", "list": "[role=listbox]",
+          "option": { "by": "contains", "value": "Haiku 5.5" }, "current": "button[data-preset-picker] .value" }
+      ],
+      "models": ["Claude Haiku 5.5", "Claude Sonnet 5"], "wait": 600 },
+
+    { "key": "thinking",  "label": "Размышление",      "kind": "toggle", "selector": "[data-cap=thinking] [role=switch]",  "state": "aria-checked" },
+    { "key": "planning",  "label": "Планирование",     "kind": "toggle", "selector": "[data-cap=planning] [role=switch]",  "state": "aria-checked" },
+    { "key": "web",       "label": "Поиск в интернете","kind": "toggle", "selector": "[data-tool=web] [role=switch]",      "state": "aria-checked" },
+    { "key": "terminal",  "label": "Терминал",         "kind": "toggle", "selector": "[data-tool=terminal] [role=switch]", "state": "aria-checked" },
+    { "key": "sysPrompt", "label": "Системный промпт","kind": "textarea", "selector": "textarea[data-system-prompt]" },
+    { "key": "sysScope",  "label": "Область промпта",  "kind": "tabs",
+      "options": [ { "value": "common",  "selector": "[role=tab]:has-text('Общий')" },
+                   { "value": "model",   "selector": "[role=tab]:has-text('Для модели')" } ] },
+
+    { "key": "price",     "label": "Цена позиции",   "kind": "text",   "selector": "[data-price]" }
   ],
   "extract": { "anchors": ["main", "[role=main]", "form", "[contenteditable]"], "depth": 4 },
   "caps": { "prune": ["truncate"], "attach": "input[type=file]" }
@@ -52,12 +68,13 @@
 |---|---|
 | `key` | имя, `[a-z][a-zA-Z0-9_]{1,23}`, уникально в наборе; на него ссылаются протокол и промпты (`{{field.price}}`) |
 | `label` | человеческое название в редакторе |
-| `kind` | `input \| textarea \| contenteditable \| button \| list \| block \| text \| menu \| custom` |
-| `selector` | CSS-селектор; для `menu`: `selector` = кнопка пикера, `value` = где читать текущее, `item` = шаблон пункта (`{{model}}`) |
+| `kind` | `input \| textarea \| contenteditable \| button \| list \| block \| text \| select \| toggle \| tabs \| custom` |
+| `selector` | CSS-селектор; для `select` — `levels[]`, для `toggle` — сам переключатель, для `tabs` — `options[]` (см. §2.1) |
 | `required` | без него работа проекта деградирует (см. §3) |
 | `multi` | список (несколько узлов), по умолчанию для `list` |
 | `note` | подсказка человеку и ИИ, что это за поле |
-| `value` / `item` / `models` | только для `kind: menu` |
+| `by` / `at` / `gen` | кто и когда поставил селектор: `manual`, `wizard`, `debug` |
+| `levels` / `models` / `wait` | только для `kind: select`; `state` — для `toggle`; `options` — для `tabs` |
 
 - **Хорошо известные ключи** (движок и протокол зовут их по имени): `composer`, `send`, `stop`,
   `messages`, `assistant`, `answer`, `newChat`, `model`. Их можно переименовывать только в редакторе
@@ -67,6 +84,48 @@
   она оставалась ≤ 8 КБ.
 - `caps.prune` — какие способы чистки полотна поддерживает сервис (`truncate`/`delete`),
   `caps.attach` — селектор поля загрузки файлов (если есть).
+
+### 2.1 Кастомные контролы: `select`, `toggle`, `tabs`
+
+В Syntx и в сторонних чатах модель, тумблеры и вкладки — **не `<select>` и не `<input type=checkbox>`**, а
+кастомные кнопки с поповером (`role=listbox`/`role=option`) и переключатели (`role=switch`). Поэтому у
+`select` есть уровни, а не один `selector`.
+
+**`select` — один или несколько каскадных дропдаунов.** В Syntx «Выбор модели» — два: сначала семейство
+(`Claude` → `GPT` → …), потом пресет (`Claude Haiku 5.5` → `Claude Sonnet 5` → …). Один уровень = один
+дропдаун:
+
+| поле уровня | смысл |
+|---|---|
+| `open` | кнопка-триггер, кликом раскрывает список |
+| `list` | контейнер опций (`[role=listbox]`, `[data-popper]`, `.menu`), появляется после клика |
+| `option` | **как найти опцию**: `{by:"attr", attr:"data-value", value:"claude"}` \| `{by:"template", selector:"[data-value='{{model}}']"}` \| `{by:"text", value:"Claude"}` \| `{by:"contains", value:"Haiku 5.5"}` \| `{by:"index", value:2}` |
+| `current` | где прочитать текущее значение, чтобы убедиться, что выбор сработал |
+
+Алгоритм выбора `models[i]`: раскрыть `open` → ждать `list` (до `wait`, по умолчанию 600 мс) → собрать
+**видимые** опции (`[role=option]`, `li`, `button` внутри `list`, `aria-disabled!=true`) → сопоставить
+по порядку `attr` → `template` → `text` → `contains`; текст нормализуем: `trim`, схлопнуть пробелы,
+срезать украшения (`∞`, `%`, цены, «·»), регистр не важен → клик → ждать, пока `current` содержит
+выбранную метку (до `wait×3`) → следующий уровень. После последнего — `Escape`, если список ещё открыт.
+Не нашли / не сменилось → `select-failed`, а в `errors` следующего конверта — `shown: ["Claude Haiku 5.5", …]`
+(что реально было в списке), чтобы модель/человек поправили значение.
+
+`models` — список допустимых значений (`["Claude Haiku 5.5", …]`); `model` в задаче ищется в нём
+без учёта регистра и по подстроке; нет в списке — просто передаём в конверте как рекомендацию.
+
+**`toggle` — кастомный переключатель** (`Размышление`, `Планирование`, `Поиск в интернете`, `Терминал`, …):
+`selector` — сам переключатель; `state` — откуда читать состояние: `aria-checked` (по умолчанию),
+`data-state` (`on`/`off`), `class` (регекс `on|active|checked`). Клик → подождать `wait` → прочитать
+состояние заново; не изменилось → `toggle-failed`.
+
+**`tabs` — переключатель-вкладка** («Общий / Для модели» у системного промпта): `options: [{value, selector}]`,
+активность читаем по `aria-selected` / `data-state`, клик по `selector`.
+
+**Распознавание.** В мастере и `debug` ИИ не видит страницу, пока не попросит: `probe` умеет режимы
+`count`/`text`/`state`/`options` — `{"op":"probe","selector":"button[data-family-picker]","mode":"options"}`
+раскрывает список, отдаёт `options: ["Claude","GPT","Gemini"]`, закрывает `Escape` и возвращает как есть;
+`mode:"state"` — `on`/`off` для тумблера. `bind` для `select` принимает `levels[].open/list/current`
+(а `option` — как есть), для `toggle` — `selector`+`state`.
 
 ## 3. Назначение в проекте и деградация
 
@@ -98,7 +157,8 @@
   строка добавляется кнопкой **«+ поле»** (пустые `key`/`selector` допустимы на время правки),
   удаляется крестиком; порядок — drag или стрелки. У каждого поля — кнопка-пикер: клик по элементу
   на странице подставляет CSS-селектор (как сейчас в `picker`).
-- Для `kind: menu` редактор показывает три селектора (`selector`, `value`, `item`) и список `models`.
+- Для `kind: select` редактор показывает таблицу уровней (`open`, `list`, `current`, `option`) + список `models`
+  и кнопку «прочитать опции» (`probe mode:options`) ; для `toggle` — `selector` и `state`; для `tabs` — список `options`.
 - Пустой `key` или дубль — ошибка валидации с подсветкой строки.
 
 ## 5. Мастер «Тестовый чат» — настройка набора руками ИИ
@@ -138,6 +198,8 @@
    (тот же парсер, что и в v2) и показывает в панели мастера **запросы** списком:
    - `{"op":"markup","target":"composer","depth":2}` → кнопка **«Прислать разметку»**;
    - `{"op":"probe","selector":"textarea#prompt"}` → кнопка **«Проверить»** (сразу пишет `×1` / `×0`);
+   - `{"op":"probe","selector":"button[data-family-picker]","mode":"options"}` → кнопка **«Прочитать опции»**
+     (раскроет список, вернёт `options: ["Claude", …]`, закроет `Escape`); `mode:"state"` для тумблера → `on`/`off`;
    - `{"op":"bind","key":"composer","selector":"textarea#prompt"}` → кнопка **«Проверить и записать»**;
    - `{"op":"ask","pick":"send","text":"кликни кнопку отправки"}` → включает пикер, пользователь
      кликает элемент; расширение отвечает в чат уже готовой разметкой выбранного;
