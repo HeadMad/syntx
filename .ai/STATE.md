@@ -1,23 +1,21 @@
 # STATE
-## Сделано — архетип `tg-bot` переписан под официальный Telegram Serverless (`core.telegram.org/bots/serverless`)
-- Прочитана вся официальная страница (+ `.md`-версия): Serverless = `tgcloud`, код исполняется на инфраструктуре
-  Telegram в V8-изоляте рядом с Bot API и встроенной БД. Прошлая версия (grammY + Workers/Vercel) к нему отношения не имела.
-- Проект: всё в `tgcloud/` — `handlers/<update_type>.js` (один файл на тип апдейта; нет файла — апдейт игнорируется),
-  `endpoints/` (Mini App, `POST /api/<name>`, `ctx.initData` уже проверен), `lib/` (только тут подпапки),
-  `tasks/` (`tasks.enqueue(..., {delay|at})`, до 24 ч, без ретраев), `schema.js` (DDL).
-- SDK: `import { api, db, fetch, cache, kv, tasks, InputFile, BotApiError, EndpointError, TaskError } from 'sdk'`;
-  `api.<method>` отдаёт `result` без обёртки и бросает `BotApiError`; `db` — Drizzle-подобный DSL из `sdk/db`, без
-  внешних ключей; `cache`/`kv` — TTL 1–2592000 с, значения до 64 КБ, атомарные `add/incr/compareAndSwap`.
-- Деплой: `@tgcloud/cli` (`npm create @tgcloud/bot`, Node 18+), команды `login/status/diff/push/migrate/run/pull/fetch/
-  reset/webhook/tasks/upgrade`. В рантайме нет npm-пакетов и ФС, сборки нет — только `.js` (отсюда `langs: ["JS"]`).
-  Вебхук ставит платформа: `npx tgcloud webhook [sync]` подгоняет `allowed_updates` под задеплоенные handlers.
-- Mini App: `tgcloud.jsonc` → `"static": { source, spa, immutable, headers, redirects }` + `schedules` (cron), хостинг на
-  `https://app<app_id>.tgcloud.ai/`, вызов бэкенда — `Telegram.WebApp.Serverless.call('name', input, cb)`.
-- Правка в `packages/protocol/configs/archetypes.config.json`: title «Telegram-бот (Telegram Serverless)», summary,
-  5 чипов (Telegram Serverless (tgcloud) / Модули: handlers/ endpoints/ lib/ tasks/ / npx tgcloud push / migrate / run /
-  sdk: api, db, fetch, kv, cache, tasks / SQLite + schema.js (Drizzle-подобный)), `langs: ["JS"]`,
-  `entry: tgcloud/handlers`, extraPlaceholder «Например: Mini App (Vite), Telegram Stars, schedules».
-- `apps/extension/src/protocol.js` перегенерирован (25069 байт); мастер и промпты проверены — чипы новые,
-  «Точки входа» → `tgcloud/handlers`.
-- Файлы: `packages/protocol/configs/archetypes.config.json`, `apps/extension/src/protocol.js` (генерируется), `PROJECT.md`, `.ai/STATE.md`.
-- Следующий шаг: проверить в браузере тип проекта «Telegram-бот (Telegram Serverless)»; сверить `tma` по докам; экспорт (M6).
+## Сделано — окно расширения показывается только на странице привязки
+- Правило (`panelVisibleOn` в `background.js`): страница привязана к проекту → окно можно; привязок нет вовсе → как
+  раньше, на любой странице; привязки есть, страница чужая → окно скрыто, пока его не откроют там вручную из иконки
+  (тогда запоминается `layout.page`). `hasBindings()` — есть ли привязки хоть у одного проекта.
+- Состояние: `layout.page` (нормированный URL ручного открытия) в `normalizeLayout` — в `background.js`, `content.js`,
+  `app/ui.js` (`DEFAULT_LAYOUT.page = ''`), чтобы поле не терялось при нормализации.
+- `background.js`: `content:hello` теперь отдаёт `panel: boolean` (и для непривязанной страницы тоже); клик по иконке
+  считает `allowedHere` и при открытии пишет `page` текущей вкладки, при закрытии — `''`; `panel:undock` и возврат из
+  колонки тоже пишут `page` вкладки.
+- `content.js`: `panelAllowed` из `content:hello`; `syncPanel()` не рисует окно при `!panelAllowed` (снимает iframe);
+  `closePanel()` чистит `panelOpen` и `page`. SPA-переход и смена `bindings` уже дергают `hello()` → пересчёт.
+- Проверено: `node --check` по всем файлам расширения, 8 кейсов `panelVisibleOn` (привязка/подпуть/чужая/ручная/
+  без привязок) — все прошли; `pnpm` в песочнице нет, `ext:check` = только `node --check`.
+
+## Изменённые файлы
+- `apps/extension/src/background.js`, `apps/extension/src/content.js`, `apps/extension/src/app/ui.js`, `PROJECT.md`, `.ai/STATE.md`.
+
+## Следующий шаг
+- Проверить в браузере: открыть окно на привязанной странице → на чужой вкладке окна нет, иконка открывает его там
+  (и запоминает страницу); закрыть → окно исчезает и `page` сброшен.

@@ -36,7 +36,7 @@ export function normalizeUrl(url) {
  */
 export const MIN_PANEL_W = 320;
 export const MIN_PANEL_H = 360;
-export const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, mode: 'window', side: 'right', snapped: null, docked: false, panelOpen: false };
+export const DEFAULT_LAYOUT = { x: null, y: null, width: 420, height: 620, mode: 'window', side: 'right', snapped: null, docked: false, panelOpen: false, page: '' };
 
 const clampNum = (value, min, max) => Math.min(Math.max(value, min), max);
 const toInt = (value, fallback) =>
@@ -64,7 +64,8 @@ export function normalizeLayout(raw) {
 		side,
 		snapped,
 		docked: mode === 'sidebar' && Boolean(snapped) && layout.docked === true,
-		panelOpen: legacyMode ? legacyMode === 'embedded' && layout.panelOpen === true : layout.panelOpen === true
+		panelOpen: legacyMode ? legacyMode === 'embedded' && layout.panelOpen === true : layout.panelOpen === true,
+		page: String(layout.page ?? '')
 	};
 }
 

@@ -44,7 +44,8 @@ function normalizeLayout(raw) {
 		side,
 		snapped,
 		docked: mode === 'sidebar' && Boolean(snapped) && value.docked === true,
-		panelOpen: legacyMode ? legacyMode === 'embedded' && value.panelOpen === true : value.panelOpen === true
+		panelOpen: legacyMode ? legacyMode === 'embedded' && value.panelOpen === true : value.panelOpen === true,
+		page: String(value.page ?? '')
 	};
 }
 
@@ -274,6 +275,24 @@ export function urlMatches(bindingUrl, pageUrl) {
 	if (page.startsWith(`${bound}/`)) return true;
 	if (bound.endsWith('/') && page.startsWith(bound)) return true;
 	return false;
+}
+
+/** Есть ли в проектах привязки к страницам: если нет, окну расширения нечего ограничивать. */
+export function hasBindings(state) {
+	return Object.values(state?.bindings ?? {}).some((list) => (Array.isArray(list) ? list.length : 0) > 0);
+}
+
+/**
+ * Показывать ли окно на этой странице.
+ * — страница привязана к проекту: да;
+ * — привязок нет вовсе: как раньше, на любой странице;
+ * — привязки есть, а страница чужая: только если окно открыли вручную именно здесь (layout.page).
+ */
+export function panelVisibleOn(state, url) {
+	if (resolveBinding(state, url, '')) return true;
+	if (!hasBindings(state)) return true;
+	const page = normalizeUrl(state?.settings?.layout?.page ?? '');
+	return Boolean(page) && urlMatches(page, url);
 }
 
 function normalizeAgent(raw = {}) {
@@ -693,7 +712,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 		if (message?.type === 'content:hello') {
 			const state = await read();
 			const found = resolveBinding(state, message.url, '');
-			if (!found) return { binding: null, project: null };
+			const panel = panelVisibleOn(state, message.url);
+			if (!found) return { binding: null, project: null, panel };
 			const bindings = state.bindings[found.project.id] ?? [];
 			const freshTitle = message.title || found.binding.title;
 			const stale = !found.binding.lastSeenAt || Date.now() - found.binding.lastSeenAt > 60000;
@@ -709,7 +729,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 			return {
 				projectId: found.project.id,
 				project: { id: found.project.id, name: found.project.name },
-				binding: current
+				binding: current,
+				panel
 			};
 		}
 		if (message?.type === 'content:assistant') {
@@ -832,13 +853,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 				const state = await read();
 				const layout = normalizeLayout(state.settings?.layout);
 				const side = layout.snapped ?? layout.side;
+				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
 				await write({
 					settings: {
 						...(state.settings ?? {}),
 						surface: 'float',
 						columnPending: false,
 						sidePanelPending: false,
-						layout: normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: false, panelOpen: true })
+						layout: normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: false, panelOpen: true, page: normalizeUrl(tab?.url ?? '') })
 					},
 					panelPingAt: 0
 				});
@@ -922,7 +944,7 @@ async function handleIconClick(tab, snapshot) {
 				surface: 'float',
 				columnPending: false,
 				sidePanelPending: false,
-				layout: normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: false, panelOpen: true })
+				layout: normalizeLayout({ ...layout, mode: 'sidebar', side, snapped: side, docked: false, panelOpen: true, page: normalizeUrl(tab?.url ?? '') })
 			},
 			panelPingAt: 0
 		});
@@ -961,12 +983,20 @@ async function handleIconClick(tab, snapshot) {
 	// 3) окно на странице: клик по иконке показывает/скрывает его
 	const state = await read();
 	const layout = normalizeLayout(state.settings?.layout);
+	// окно открыто глобально, но на этой странице его не видно (проект привязан к другой) — открываем здешнее
+	const allowedHere = panelVisibleOn(state, tab?.url ?? '');
+	const willOpen = !layout.panelOpen || !allowedHere;
 	await write({
 		settings: {
 			...(state.settings ?? {}),
 			surface: 'float',
 			columnPending: false,
-			layout: normalizeLayout({ ...layout, docked: false, panelOpen: !layout.panelOpen })
+			layout: normalizeLayout({
+				...layout,
+				docked: false,
+				panelOpen: willOpen,
+				page: willOpen ? normalizeUrl(tab?.url ?? '') : ''
+			})
 		}
 	});
 	if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:refresh' }).catch(() => {});

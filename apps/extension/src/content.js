@@ -27,6 +27,7 @@
 
 	let binding = null;
 	let project = null;
+	let panelAllowed = true;
 	let settings = null;
 	let layout = normalizeLayout(null);
 	let observer = null;
@@ -64,7 +65,8 @@
 			side,
 			snapped,
 			docked: mode === 'sidebar' && Boolean(snapped) && value.docked === true,
-			panelOpen: legacyMode ? legacyMode === 'embedded' && value.panelOpen === true : value.panelOpen === true
+			panelOpen: legacyMode ? legacyMode === 'embedded' && value.panelOpen === true : value.panelOpen === true,
+			page: String(value.page ?? '')
 		};
 	}
 
@@ -447,7 +449,7 @@
 			.get({ settings: {} })
 			.then((stored) => {
 				const next = { ...(stored.settings ?? {}) };
-				next.layout = normalizeLayout({ ...normalizeLayout(next.layout), panelOpen: false });
+				next.layout = normalizeLayout({ ...normalizeLayout(next.layout), panelOpen: false, page: '' });
 				return chrome.storage.local.set({ settings: next });
 			})
 			.catch(() => {});
@@ -656,7 +658,8 @@
 
 	function syncPanel() {
 		const existing = document.getElementById(PANEL_ID);
-		if (!layout.panelOpen || inColumn()) {
+		// окно открыто — но проект привязан к другой странице, здесь ему не место
+		if (!layout.panelOpen || inColumn() || !panelAllowed) {
 			existing?.remove();
 			return;
 		}
@@ -999,6 +1002,7 @@
 			const res = await chrome.runtime.sendMessage({ type: 'content:hello', url: location.href, title: document.title });
 			binding = res?.binding ?? null;
 			project = res?.project ?? null;
+			panelAllowed = res?.panel !== false;
 		} catch {
 			/* фон недоступен */
 		}
