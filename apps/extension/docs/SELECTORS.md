@@ -37,7 +37,7 @@
     { "key": "assistant", "label": "Ответы ИИ",          "kind": "list",     "selector": "[data-role=assistant]",    "required": true },
     { "key": "answer",    "label": "Последний ответ",    "kind": "block",    "selector": "[data-role=assistant]:last-child" },
     { "key": "newChat",   "label": "Новый чат",          "kind": "button",   "selector": "button[data-testid=new-chat]" },
-    { "key": "model",     "label": "Модель", "kind": "select",
+    { "key": "model",     "label": "Модель", "kind": "customSelect",
       "levels": [
         { "open": "button[data-family-picker]", "list": "[role=listbox]",
           "option": { "by": "text", "value": "Claude" },  "current": "button[data-family-picker] .value" },
@@ -68,13 +68,13 @@
 |---|---|
 | `key` | имя, `[a-z][a-zA-Z0-9_]{1,23}`, уникально в наборе; на него ссылаются протокол и промпты (`{{field.price}}`) |
 | `label` | человеческое название в редакторе |
-| `kind` | `input \| textarea \| contenteditable \| button \| list \| block \| text \| select \| toggle \| tabs \| custom` |
-| `selector` | CSS-селектор; для `select` — `levels[]`, для `toggle` — сам переключатель, для `tabs` — `options[]` (см. §2.1) |
+| `kind` | `input \| textarea \| contenteditable \| button \| list \| block \| text \| **customSelect** \| **native** \| toggle \| tabs \| custom` |
+| `selector` | CSS-селектор; для `customSelect` — `levels[]`, для `native` — `<select>`, для `toggle` — сам переключатель, для `tabs` — `options[]` (см. §2.1) |
 | `required` | без него работа проекта деградирует (см. §3) |
 | `multi` | список (несколько узлов), по умолчанию для `list` |
 | `note` | подсказка человеку и ИИ, что это за поле |
 | `by` / `at` / `gen` | кто и когда поставил селектор: `manual`, `wizard`, `debug` |
-| `levels` / `models` / `wait` | только для `kind: select`; `state` — для `toggle`; `options` — для `tabs` |
+| `levels` / `models` / `wait` | только для `kind: customSelect`; `state` — для `toggle`; `options` — для `tabs` |
 
 - **Хорошо известные ключи** (движок и протокол зовут их по имени): `composer`, `send`, `stop`,
   `messages`, `assistant`, `answer`, `newChat`, `model`. Их можно переименовывать только в редакторе
@@ -85,13 +85,19 @@
 - `caps.prune` — какие способы чистки полотна поддерживает сервис (`truncate`/`delete`),
   `caps.attach` — селектор поля загрузки файлов (если есть).
 
-### 2.1 Кастомные контролы: `select`, `toggle`, `tabs`
+### 2.1 Кастомные контролы: `customSelect`, `toggle`, `tabs`
 
 В Syntx и в сторонних чатах модель, тумблеры и вкладки — **не `<select>` и не `<input type=checkbox>`**, а
 кастомные кнопки с поповером (`role=listbox`/`role=option`) и переключатели (`role=switch`). Поэтому у
-`select` есть уровни, а не один `selector`.
+`customSelect` есть уровни, а не один `selector`.
 
-**`select` — один или несколько каскадных дропдаунов.** В Syntx «Выбор модели» — два: сначала семейство
+**Важно**: это **не** нативный `<select>`, поэтому `el.value = ...; dispatch(change)` здесь не работает.
+Нативный `<select>` описывается отдельно, `kind: "native"` (`selector: "select#model"`, клик не нужен:
+выставить `value` по `option.value`, продублировать `input`+`change`, проверить `el.value`).
+Для **кастомного** `customSelect` единственный способ — **клики по DOM**: открыть триггер → найти опцию
+по тексту/атрибуту → клик → дождаться, что значение на странице изменилось (`current`).
+
+**`customSelect` — один или несколько каскадных дропдаунов.** В Syntx «Выбор модели» — два: сначала семейство
 (`Claude` → `GPT` → …), потом пресет (`Claude Haiku 5.5` → `Claude Sonnet 5` → …). Один уровень = один
 дропдаун:
 
@@ -101,6 +107,17 @@
 | `list` | контейнер опций (`[role=listbox]`, `[data-popper]`, `.menu`), появляется после клика |
 | `option` | **как найти опцию**: `{by:"attr", attr:"data-value", value:"claude"}` \| `{by:"template", selector:"[data-value='{{model}}']"}` \| `{by:"text", value:"Claude"}` \| `{by:"contains", value:"Haiku 5.5"}` \| `{by:"index", value:2}` |
 | `current` | где прочитать текущее значение, чтобы убедиться, что выбор сработал |
+
+**Подвиды кастомного селекта** (`variant`, по умолчанию `dropdown`):
+
+| `variant` | разметка | как выбрать |
+|---|---|---|
+| `dropdown` | кнопка + поповер `[role=listbox]`/`.menu` | клик по триггеру → клик по опции (алгоритм ниже) |
+| `inline` | список чипов/вкладок прямо на странице (`[role=radiogroup]`) | клик по опции без раскрытия |
+| `segmented` | группа кнопок-сегментов | клик по опции |
+| `input` | поле с выпадающим списком (автокомплит) | фокус → ввести/клик → выбрать из `[role=option]` |
+
+Для `inline`/`segmented` `levels` состоит из одного уровня без `open`: `{ list, option, current }`.
 
 Алгоритм выбора `models[i]`: раскрыть `open` → ждать `list` (до `wait`, по умолчанию 600 мс) → собрать
 **видимые** опции (`[role=option]`, `li`, `button` внутри `list`, `aria-disabled!=true`) → сопоставить
@@ -112,6 +129,9 @@
 
 `models` — список допустимых значений (`["Claude Haiku 5.5", …]`); `model` в задаче ищется в нём
 без учёта регистра и по подстроке; нет в списке — просто передаём в конверте как рекомендацию.
+
+**`native` — настоящий `<select>`** (если он всё-таки есть): `selector`, `models` — значения опций; `value = models[i]` или подстрока `option.textContent`; нативный сеттер + `input`/`change`.
+`probe mode:"options"` вернёт `Array.from(el.options).map(o=>o.text)`.
 
 **`toggle` — кастомный переключатель** (`Размышление`, `Планирование`, `Поиск в интернете`, `Терминал`, …):
 `selector` — сам переключатель; `state` — откуда читать состояние: `aria-checked` (по умолчанию),
@@ -157,7 +177,7 @@
   строка добавляется кнопкой **«+ поле»** (пустые `key`/`selector` допустимы на время правки),
   удаляется крестиком; порядок — drag или стрелки. У каждого поля — кнопка-пикер: клик по элементу
   на странице подставляет CSS-селектор (как сейчас в `picker`).
-- Для `kind: select` редактор показывает таблицу уровней (`open`, `list`, `current`, `option`) + список `models`
+- Для `kind: customSelect` редактор показывает таблицу уровней (`open`, `list`, `current`, `option`) + список `models`
   и кнопку «прочитать опции» (`probe mode:options`) ; для `toggle` — `selector` и `state`; для `tabs` — список `options`.
 - Пустой `key` или дубль — ошибка валидации с подсветкой строки.
 

@@ -90,8 +90,9 @@
 - В `debug` запрещены `next`/`queue`/`plan*` → `not-allowed-in-mode`.
 - `probe` умеет `count`/`text`/`state`/`options`. Клик допустим только в `mode:"options"` — по триггеру
   `select`/`tabs`, с обязательным закрытием `Escape`; никаких кликов по «Боевым» элементам чата.
-- `select` (модель) — кастомный дропдаун: `levels[]` с `open`/`list`/`option`/`current`, опции ищутся по
-  `attr` → `template` → `text` → `contains`; не нашли — `select-failed` и в `errors` — `shown: […]` (см. SELECTORS.md §2.1).
+- `customSelect` (модель в Syntx) — **не** `<select>`: клики по DOM. `levels[]` с `open`/`list`/`option`/`current`,
+  опции `attr` → `template` → `text` → `contains`; не нашли — `select-failed` и в `errors` — `shown: […]`.
+  Настоящий `<select>` — отдельный `kind: native` (просто `value` + `input`/`change`). Подробно — SELECTORS.md §2.1.
 - `toggle` — `state: aria-checked | data-state | class`, клик → перечитать → `toggle-failed`.
 - Тот же протокол используют и мастер «Тестовый чат» (`SELECTORS.md` §5), и авто-`debug`: в мастере
   человек исполняет `markup`/`ask` кнопками, а `markup`-ответ вставляется в чат блоком
@@ -106,7 +107,8 @@
 |---|---|---|
 | `fill` | `key`, `text` | вставить текст в поле ввода (без отправки) |
 | `click` | `key` | клик по кнопке (`send`, `newChat`, `stop`, …) |
-| `select` | `key`, `value`, `wait?` | выбрать `value` в `kind: select` (каскад уровней; `value` — из `models` или подстрока) |
+| `set` | `key`, `value` | записать значение в **нативный** контрол (`kind: native`: `<input>`/`<select>`/`textarea`) с `input`/`change` |
+| `select` | `key`, `value`, `wait?` | выбрать `value` в `kind: customSelect` (каскад кликов по уровням; `value` — из `models` или подстрока) |
 | `toggle` | `key`, `on` | включить/выключить `kind: toggle` (сверить `state` после клика) |
 | `switch` | `key`, `value` | переключить `kind: tabs` |
 
@@ -329,7 +331,8 @@ errors: stale-node n5 (gen g41 → g42), карта обновлена
    (удаление user-реплики с поддеревом) — **выключен по умолчанию**, включается галочкой в настройках
    набора с явным предупреждением «уносит и ответы модели». Всё остальное — как в §6.1 (≤ 6 реплик,
    не трогаем стартовый промпт/план/последние 2).
-2. **`model`** — переключаем **реально**, но не `<select>`, а кастомный дропдаун (в Syntx — два уровня:
+2. **`model`** — переключаем **реально**, но это **кастомный селект** (`kind: customSelect`: клики по DOM,
+   `.value`/`change` не работает; в Syntx — два уровня:
    семейство `Claude` → пресет `Claude Haiku 5.5`; см. SELECTORS.md §2.1). Поля набора `model`: `levels[]` с
    `open`/`list`/`option`/`current`; опции ищутся `attr` → `template` → `text` → `contains`, потом проверка по `current`: открыть пикер → кликнуть пункт `{{model}}` → ждать до 3 с, пока `model.current`
    покажет нужное значение. Не сработало — пишем `errors: model-switch-failed`, задачу не валим, работаем дальше.
