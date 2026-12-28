@@ -5,6 +5,8 @@
 	"type": "module",
 	"description": "Syntx AI Toolkit — браузерное расширение: проекты, привязка к страницам чата, бесконечный цикл агента по командам syntx",
 	"scripts": {
-		"check": "node --check src/background.js && node --check src/content.js && node --check src/commands.js && node --check src/app/app.js && node --check src/app/settings.js && node --check src/app/ui.js"
+		"check": "node --check src/background.js && node --check src/content.js && node --check src/commands.js && node --check src/protocol.js && node --check src/app/app.js && node --check src/app/settings.js && node --check src/app/ui.js && node --check src/app/protocol.js && node --check src/app/wizard.js && node --check src/app/prompts.js",
+		"sync": "node ../../scripts/build-extension-protocol.js",
+		"precheck": "node ../../scripts/build-extension-protocol.js"
 	}
 }

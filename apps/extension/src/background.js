@@ -764,6 +764,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 				if (!sent.ok) return { ok: false, error: sent.error };
 				return { ok: Boolean(sent.response?.ok), ...sent.response };
 			}
+			if (action === 'prompt:apply') {
+				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+				if (!tab?.id) return { ok: false, error: 'Нет активной вкладки' };
+				try {
+					const response = await chrome.tabs.sendMessage(tab.id, {
+						type: 'content:apply-prompt',
+						kind: message.kind,
+						scope: message.scope,
+						text: message.text,
+						send: message.send === true
+					});
+					return response ?? { ok: false, error: 'Страница не ответила' };
+				} catch {
+					return { ok: false, error: 'На этой вкладке нет чата Syntx' };
+				}
+			}
 			if (action === 'panel:close') {
 				const tab = sender.tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
 				if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: 'content:panel-close' }).catch(() => {});

@@ -7,6 +7,9 @@ import {
 } from '../commands.js';
 import { esc, icon, fmtTime, newId, normalizeUrl, normalizeLayout, setByPath } from './ui.js';
 import { renderSettings } from './settings.js';
+import { renderWizard, WIZARD_STEPS } from './wizard.js';
+import { renderPrompts } from './prompts.js';
+import { defaultDraft, newModule, archetypeById, projectPrompts, limitInfo } from './protocol.js';
 
 const ARCHETYPE_ICONS = {
 	'web-pwa': 'public',
@@ -35,6 +38,8 @@ let messageTimer = null;
 let newProjectName = '';
 let firstTask = '';
 let lastSnapshot = '';
+let wizard = null;
+let promptTab = 'start';
 
 function flash(text) {
 	message = text;
@@ -73,12 +78,47 @@ function normalizeRun(raw = {}) {
 function normalizeProject(raw) {
 	const source = raw?.project && typeof raw.project === 'object' ? raw.project : raw;
 	if (!source || typeof source !== 'object') return null;
+	const defaults = defaultDraft();
+	const modules =
+		Array.isArray(source.modules) && source.modules.length
+			? source.modules.map((module) => ({
+					id: String(module.id || newId('mod')),
+					path: String(module.path ?? ''),
+					archetypeId: String(module.archetypeId || 'web-pwa'),
+					stack: Array.isArray(module.stack) ? module.stack.map(String) : [],
+					lang: String(module.lang || 'JS')
+				}))
+			: [newModule('web-pwa')];
+	const gh = source.github && typeof source.github === 'object' ? source.github : {};
+	const pr = source.prompts && typeof source.prompts === 'object' ? source.prompts : {};
 	return {
 		id: String(source.id || newId('prj')),
 		name: String(source.name ?? '').trim() || 'Новый проект',
 		description: String(source.description ?? '').trim(),
 		format: source.format === 'mono' ? 'mono' : 'single',
-		modules: Array.isArray(source.modules) ? source.modules : [{ id: 'mod-1', archetypeId: 'web-pwa' }],
+		rootName: String(source.rootName ?? 'syntx-toolkit'),
+		modules,
+		atomicArch: source.atomicArch !== false,
+		rules: Array.isArray(source.rules) ? source.rules.map(String) : defaults.rules,
+		memory: source.memory !== false,
+		github: {
+			enabled: gh.enabled !== false,
+			repoUrl: String(gh.repoUrl ?? ''),
+			branch: String(gh.branch ?? 'main'),
+			tokenPath: String(gh.tokenPath ?? '/tmp/.gh_token'),
+			pat: String(gh.pat ?? '')
+		},
+		prompts: {
+			scenario: String(pr.scenario ?? defaults.scenario),
+			task: String(pr.task ?? ''),
+			entry: String(pr.entry ?? ''),
+			startSkills: Array.isArray(pr.startSkills) ? pr.startSkills.map(String) : defaults.startSkills,
+			startRules: Array.isArray(pr.startRules) ? pr.startRules.map(String) : defaults.startRules,
+			commonSkills: Array.isArray(pr.commonSkills) ? pr.commonSkills.map(String) : [],
+			modelId: String(pr.modelId ?? defaults.modelId),
+			roleId: String(pr.roleId ?? defaults.roleId),
+			modelSkills: Array.isArray(pr.modelSkills) ? pr.modelSkills.map(String) : defaults.modelSkills
+		},
 		createdAt: Number(source.createdAt) || Date.now(),
 		updatedAt: Number(source.updatedAt) || Date.now(),
 		agent: normalizeAgent(source.agent)
@@ -380,6 +420,8 @@ function renderProjectView() {
 			</div>
 		</section>
 
+		${renderPrompts({ project, tab: promptTab, prompts: projectPrompts(project) })}
+
 		<section class="card">
 			<div class="head-row">
 				<h2>Привязка к страницам</h2>
@@ -522,7 +564,8 @@ function render() {
 			dictionary: COMMAND_DICTIONARY,
 			counts: historyCounts
 		});
-	} else if (view.name === 'project') body = renderProjectView();
+	} else if (view.name === 'wizard' && wizard) body = renderWizard({ draft: wizard.draft, step: wizard.step });
+	else if (view.name === 'project') body = renderProjectView();
 	else body = renderListView();
 
 	app.innerHTML = `
@@ -635,17 +678,45 @@ async function importJson(file) {
 	}
 }
 
-async function createProject() {
+function startWizard() {
+	wizard = { step: 0, draft: defaultDraft() };
+	view = { name: 'wizard', projectId: null };
+	render();
+}
+
+async function finishWizard() {
+	if (!wizard) return;
+	const d = wizard.draft;
 	const project = normalizeProject({
-		name: newProjectName.trim() || 'Новый проект',
-		modules: [{ id: 'mod-1', archetypeId: 'web-pwa' }]
+		name: d.name.trim() || 'Новый проект',
+		description: d.description.trim(),
+		format: d.format,
+		rootName: d.rootName,
+		modules: d.modules,
+		atomicArch: d.atomicArch,
+		rules: d.rules,
+		memory: d.memory,
+		github: d.github,
+		prompts: {
+			scenario: d.scenario,
+			task: d.task,
+			entry: d.entry,
+			startSkills: d.startSkills,
+			startRules: d.startRules,
+			commonSkills: d.commonSkills,
+			modelId: d.modelId,
+			roleId: d.roleId,
+			modelSkills: d.modelSkills
+		}
 	});
 	const projects = [project, ...(state.projects ?? [])];
 	state = { ...state, projects };
-	newProjectName = '';
+	wizard = null;
+	promptTab = 'start';
 	view = { name: 'project', projectId: project.id };
 	render();
 	await save({ projects });
+	flash(`Проект «${project.name}» создан — промпты готовы`);
 }
 
 async function bindCurrentPage(projectId) {
@@ -882,7 +953,107 @@ document.addEventListener('click', async (event) => {
 		return;
 	}
 	if (action === 'create-project') {
-		await createProject();
+		startWizard();
+		return;
+	}
+	if (action === 'wizard-cancel') {
+		wizard = null;
+		view = { name: 'list', projectId: null };
+		render();
+		return;
+	}
+	if (action === 'wizard-next') {
+		if (wizard) wizard.step = Math.min(WIZARD_STEPS.length - 1, wizard.step + 1);
+		render();
+		return;
+	}
+	if (action === 'wizard-prev') {
+		if (wizard) wizard.step = Math.max(0, wizard.step - 1);
+		render();
+		return;
+	}
+	if (action === 'wizard-finish') {
+		await finishWizard();
+		return;
+	}
+	if (action === 'wizard-format') {
+		if (wizard) {
+			wizard.draft.format = target.dataset.value === 'mono' ? 'mono' : 'single';
+			if (wizard.draft.format === 'mono' && wizard.draft.modules.length < 2) {
+				wizard.draft.modules.push(newModule('web-pwa', 'apps/app'));
+			}
+		}
+		render();
+		return;
+	}
+	if (action === 'wizard-module-add') {
+		if (wizard) wizard.draft.modules.push(newModule('web-pwa', ''));
+		render();
+		return;
+	}
+	if (action === 'wizard-module-remove') {
+		if (wizard && wizard.draft.modules.length > 1) {
+			wizard.draft.modules = wizard.draft.modules.filter((item) => item.id !== target.dataset.mod);
+		}
+		render();
+		return;
+	}
+	if (action === 'wizard-stack') {
+		const module = wizard?.draft.modules.find((item) => item.id === target.dataset.mod);
+		if (module) {
+			const value = target.dataset.value;
+			module.stack = module.stack.includes(value)
+				? module.stack.filter((item) => item !== value)
+				: [...module.stack, value];
+		}
+		render();
+		return;
+	}
+	if (action === 'wizard-rule') {
+		const value = target.dataset.value;
+		if (wizard) {
+			const rules = wizard.draft.rules ?? [];
+			wizard.draft.rules = rules.includes(value) ? rules.filter((item) => item !== value) : [...rules, value];
+		}
+		render();
+		return;
+	}
+	if (action === 'prompt-tab') {
+		promptTab = target.dataset.tab || 'start';
+		render();
+		return;
+	}
+	if (action === 'prompt-skill') {
+		const project = activeProject();
+		if (!project) return;
+		const group = target.dataset.group || 'startSkills';
+		const value = target.dataset.value;
+		const current = project.prompts?.[group] ?? [];
+		const next = current.includes(value) ? current.filter((item) => item !== value) : [...current, value];
+		await patchProject(project.id, { prompts: { ...(project.prompts ?? {}), [group]: next } });
+		render();
+		return;
+	}
+	if (action === 'copy-prompt') {
+		const project = activeProject();
+		if (!project) return;
+		const text = projectPrompts(project)[target.dataset.kind] ?? '';
+		try {
+			await navigator.clipboard.writeText(text);
+			flash('Промпт скопирован');
+		} catch {
+			flash('Не удалось скопировать — выделите текст вручную');
+		}
+		return;
+	}
+	if (action === 'apply-prompt') {
+		const project = activeProject();
+		if (!project) return;
+		const kind = target.dataset.kind || 'start';
+		const prompts = projectPrompts(project);
+		const text = kind === 'start' ? prompts.start : prompts[target.dataset.scope === 'model' ? 'model' : 'common'];
+		const result = await runAction('prompt:apply', { kind, scope: target.dataset.scope, text });
+		flash(result?.ok ? 'Промпт вставлен на страницу Syntx' : result?.error || 'Не удалось вставить промпт');
 		return;
 	}
 	if (action === 'import-click') {
@@ -1039,6 +1210,44 @@ document.addEventListener('change', async (event) => {
 	if (input.id === 'import-file' && input.files?.[0]) {
 		await importJson(input.files[0]);
 		input.value = '';
+		return;
+	}
+	const wiz = input.dataset?.wiz;
+	if (wiz) {
+		if (!wizard) return;
+		const d = wizard.draft;
+		const key = wiz.split('.')[1];
+		if (wiz === 'name') d.name = input.value.trim();
+		else if (wiz === 'description') d.description = input.value.trim();
+		else if (wiz === 'rootName') d.rootName = input.value.trim();
+		else if (wiz === 'atomicArch') {
+			d.atomicArch = input.checked;
+			render();
+		} else if (wiz === 'memory') d.memory = input.checked;
+		else if (wiz === 'github.enabled') {
+			d.github.enabled = input.checked;
+			render();
+		} else if (wiz.startsWith('github.')) d.github[key] = input.value.trim();
+		else if (wiz.startsWith('module.')) {
+			const module = d.modules.find((item) => item.id === input.dataset.mod);
+			if (!module) return;
+			if (key === 'archetype') {
+				const archetype = archetypeById(input.value);
+				module.archetypeId = input.value;
+				module.stack = archetype ? [...archetype.stack] : [];
+				module.lang = archetype?.lang ?? module.lang;
+				render();
+			} else if (key === 'path') module.path = input.value.trim();
+			else if (key === 'lang') module.lang = input.value;
+		}
+		return;
+	}
+	const pfield = input.dataset?.pfield;
+	if (pfield) {
+		const project = activeProject();
+		if (!project) return;
+		const key = pfield.split('.')[1];
+		await patchProject(project.id, { prompts: { ...(project.prompts ?? {}), [key]: input.value.trim() } });
 		return;
 	}
 	const field = input.dataset?.field;

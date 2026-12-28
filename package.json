@@ -9,6 +9,8 @@
 		"dev": "pnpm --filter pwa dev",
 		"build": "pnpm --filter pwa build",
 		"check": "pnpm --filter pwa check",
-		"ai:sync": "node scripts/ai-sync.js"
+		"ai:sync": "node scripts/ai-sync.js",
+		"ext:sync": "node scripts/build-extension-protocol.js",
+		"ext:check": "pnpm --filter @syntx/extension check"
 	}
 }

@@ -372,3 +372,25 @@ errors: stale-node n5 (gen g41 → g42), карта обновлена
 4. **`digest`** — та же модель, отдельный промпт `system:digest` в библиотеке рана (переопределяется как любой
    другой). Отдельную дешёвую модель не заводим; в `compact` можно указать `"model":"fast"` — сработает,
    если набор умеет переключение (см. п.2).
+
+## 2.6 Применение промптов на странице (`prompt:apply`)
+
+Расширение — не только мост к чату, но и весь цикл проекта. Мастер (`app/wizard.js`) создаёт проект,
+генератор (`app/prompts.js`) собирает четыре текста через `packages/protocol` (вшит в `src/protocol.js`),
+а content script применяет выбранный текст на странице Syntx.
+
+| `action` | поля | что делает | где |
+|---|---|---|---|
+| `prompt:apply` | `kind: "start"\|"system"`, `scope?: "common"\|"model"`, `text`, `send?:true` | отдаёт текст в content script активной вкладки | background |
+
+В content script (`content:apply-prompt`):
+
+- `kind: "start"` — вставляет текст в поле ввода чата (`pickInput()`), **без отправки**; `send:true` — сразу жмёт send.
+- `kind: "system"` — открывает настройки (`.form-settings__gear`), если поля нет; раскрывает карточку
+  `.settings-card--group-system-prompt`, включает тумблер `[data-cy=system-prompt-switch]`, выставляет
+  `[data-cy=general-or-model-switch]` (`scope:"model"` → «Для модели», иначе «Общий») и пишет текст в
+  `[data-cy=system-prompt-text-input]` (native setter + `input`/`change`). Длиннее `maxlength` (4000) — `{ok:false,error}`.
+- Значение в textarea ставится через нативный сеттер прототипа: Vue-контролируемое поле иначе не заметит ввод.
+- Ответ: `{ok:true}` / `{ok:false, error}` — расширение показывает тост.
+
+Обновлено 2026-12-28.

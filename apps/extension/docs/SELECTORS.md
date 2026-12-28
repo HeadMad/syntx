@@ -36,7 +36,9 @@
         { "value": "about",  "selector": ".settings-layout__tab:nth-child(2)" } ] },
 
     { "key": "composer", "label": "Поле ввода",      "kind": "textarea", "selector": "textarea[data-cy=chat-input-prompt]", "required": true },
-    { "key": "send",     "label": "Отправить",       "kind": "button",   "selector": "button[data-cy=chat-input-send-btn]", "required": true },
+    { "key": "send",     "label": "Отправить",       "kind": "button",   "selector": "button.send-actions__send[data-cy=chat-input-send-btn]", "required": true },
+    { "key": "stop",     "label": "Остановить",      "kind": "button",   "selector": "button.send-actions__stop[data-cy=chat-input-stop-btn]",
+      "note": "видна только во время генерации; готовность ввода = stop отсутствует и send aria-disabled=false" },
     { "key": "attach",   "label": "Вложения",        "kind": "button",   "selector": ".upload-actions input[type=file]" },
     { "key": "messages", "label": "Полотно чата",    "kind": "list",     "selector": ".chat-message", "required": true },
     { "key": "assistant","label": "Ответы ИИ",       "kind": "list",     "selector": ".chat-message[data-is-bot=\"true\"]", "required": true },

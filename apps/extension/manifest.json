@@ -2,7 +2,7 @@
 	"manifest_version": 3,
 	"name": "Syntx AI Toolkit",
 	"short_name": "Syntx",
-	"version": "0.4.3",
+	"version": "0.5.0",
 	"description": "Проекты Syntx, привязка к страницам чата и бесконечный цикл агента по командам из ответов нейросети.",
 	"minimum_chrome_version": "116",
 	"icons": {
@@ -55,7 +55,11 @@
 				"src/app/app.css",
 				"src/app/ui.js",
 				"src/app/settings.js",
+				"src/app/wizard.js",
+				"src/app/prompts.js",
+				"src/app/protocol.js",
 				"src/commands.js",
+				"src/protocol.js",
 				"src/catalog.json",
 				"src/fonts/*",
 				"icons/*"

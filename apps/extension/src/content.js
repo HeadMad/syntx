@@ -858,6 +858,101 @@
 		}
 	}
 
+	// ---------- применения промптов расширения на странице Syntx ----------
+	function nativeValue(el, value) {
+		const proto = el.tagName.toLowerCase() === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+		const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+		if (setter) setter.call(el, value);
+		else el.value = value;
+		el.dispatchEvent(new Event('input', { bubbles: true }));
+		el.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+
+	async function waitFor(fn, timeout = 2600) {
+		const started = Date.now();
+		while (Date.now() - started < timeout) {
+			const result = fn();
+			if (result) return result;
+			await sleep(120);
+		}
+		return null;
+	}
+
+	function visibleBy(selector) {
+		const el = document.querySelector(selector);
+		return el && isVisible(el) ? el : null;
+	}
+
+	function switchOn(el) {
+		const input = el?.querySelector('input');
+		return input?.getAttribute('aria-checked') === 'true';
+	}
+
+	async function applyPrompt(message) {
+		const text = String(message.text ?? '');
+		if (!text.trim()) return { ok: false, error: 'Пустой текст промпта' };
+		if (message.kind === 'start') {
+			const input = pickInput();
+			if (!input) return { ok: false, error: 'Поле ввода чата не найдено на странице' };
+			input.focus();
+			if (input.tagName === 'TEXTAREA' || input.tagName === 'INPUT') nativeValue(input, text);
+			else {
+				const range = document.createRange();
+				range.selectNodeContents(input);
+				const selection = window.getSelection();
+				selection.removeAllRanges();
+				selection.addRange(range);
+				let inserted = false;
+				try {
+					inserted = document.execCommand('insertText', false, text);
+				} catch {
+					inserted = false;
+				}
+				if (!inserted) {
+					input.textContent = text;
+					input.dispatchEvent(new InputEvent('input', { bubbles: true, data: text, inputType: 'insertText' }));
+				}
+			}
+			await sleep(150);
+			if (message.send) {
+				const button = pickSend();
+				if (button) button.click();
+			}
+			return { ok: true };
+		}
+		// системный промпт: открыть настройки → карточку → включить тумблер → выставить «Общий/Для модели» → вписать текст
+		const probe = () => visibleBy('[data-cy=system-prompt-text-input]');
+		let field = probe();
+		if (!field) {
+			document.querySelector('.form-settings__gear')?.click();
+			field = await waitFor(probe, 2400);
+		}
+		if (!field) {
+			const card = document.querySelector('.settings-card--group-system-prompt');
+			card?.querySelector('[data-cy=settings-card-header]')?.click();
+			field = await waitFor(probe, 2400);
+		}
+		if (!field) return { ok: false, error: 'Поле системного промпта не найдено — откройте настройки Syntx' };
+		const sw = document.querySelector('[data-cy=system-prompt-switch]');
+		if (sw && !switchOn(sw)) {
+			sw.click();
+			await sleep(200);
+		}
+		const scope = document.querySelector('[data-cy=general-or-model-switch]');
+		if (scope) {
+			const wantModel = message.scope === 'model';
+			if (switchOn(scope) !== wantModel) {
+				scope.click();
+				await sleep(200);
+			}
+		}
+		const max = Number(field.getAttribute('maxlength') || 0);
+		if (max && text.length > max) return { ok: false, error: `Промпт длиннее лимита поля: ${text.length} / ${max}` };
+		nativeValue(field, text);
+		await sleep(120);
+		return { ok: true, scope: message.scope === 'model' ? 'model' : 'common' };
+	}
+
 	async function setModel(name) {
 		const target = String(name ?? '').trim();
 		const triggerSel = selectorFrom('model');
@@ -973,6 +1068,12 @@
 		}
 		if (message?.type === 'content:set-model') {
 			setModel(message.name)
+				.then((result) => sendResponse(result))
+				.catch((error) => sendResponse({ ok: false, error: String(error?.message ?? error) }));
+			return true;
+		}
+		if (message?.type === 'content:apply-prompt') {
+			applyPrompt(message)
 				.then((result) => sendResponse(result))
 				.catch((error) => sendResponse({ ok: false, error: String(error?.message ?? error) }));
 			return true;
