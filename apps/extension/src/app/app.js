@@ -250,12 +250,15 @@ function currentSettingsProjectId() {
 function renderHeader() {
 	const theme = state.settings.theme;
 	const layoutState = state.settings.layout ?? {};
-	const mode = layoutState.mode === 'sidebar' ? 'sidebar' : 'window';
 	const side = layoutState.side === 'left' ? 'left' : 'right';
+	// подсказка в меню: в окне на странице — как им пользоваться, в колонке — как из неё выйти
+	const menuHint = IS_EMBEDDED
+		? `По умолчанию — свободное перетаскиваемое окно на странице (за шапку, размер — за грани). Примагнитили к краю — стало сайдбаром-наплывом. Кнопка ${icon('dock_to_right', 14)} в шапке переносит окно в боковую колонку браузера — окно браузера делится на две части.`
+		: 'Окно живёт в боковой колонке браузера. Вернуть его на страницу — закройте колонку крестиком в её нативной шапке, затем кликните по иконке расширения.';
 	const menu = menuOpen
 		? `<div class="menu-panel" role="menu">
 				<div class="menu-label">Окно расширения</div>
-				<div class="hint menu-hint">По умолчанию — свободное перетаскиваемое окно на странице (за шапку, размер — за грани). Примагнитили к краю — стало сайдбаром-наплывом, в шапке появляется кнопка ${icon('dock_to_right', 14)}: она переносит окно в боковую колонку браузера — окно браузера делится на две части. Там же кнопка возвращает окно на страницу.</div>
+				<div class="hint menu-hint">${menuHint}</div>
 				<div class="menu-sep"></div>
 				<button class="menu-item" role="menuitem" data-action="open-settings">
 					${icon('settings', 20)}
@@ -269,17 +272,14 @@ function renderHeader() {
 				</button>
 			</div>`
 		: '';
-	// одна кнопка у прилипшего к краю окна и в самой боковой колонке браузера:
-	// выносит окно в боковую колонку браузера (chrome.sidePanel — окно браузера делится на две части);
-	// в колонке — возвращает окно на страницу
-	const dockActive = !IS_EMBEDDED || layoutState.docked === true;
-	const dockTitle = dockActive ? 'Вернуть окном на страницу' : 'Открыть в боковой колонке браузера';
-	const dockBtn =
-		IS_EMBEDDED && mode !== 'sidebar'
-			? ''
-			: `<button class="btn ghost icon ${dockActive ? 'active' : ''}" data-action="panel-dock"
-				aria-pressed="${dockActive ? 'true' : 'false'}"
-				title="${dockTitle}">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`;
+	// кнопка есть только в окне на странице — и у плавающего окна, и у наплывающего сайдбара:
+	// выносит окно в боковую колонку браузера (chrome.sidePanel — окно браузера делится на две части).
+	// В самой колонке кнопки нет: из колонки выходят, закрыв её крестиком в нативной шапке панели.
+	const dockBtn = IS_EMBEDDED
+		? `<button class="btn ghost icon" data-action="panel-dock"
+				aria-pressed="false"
+				title="Открыть в боковой колонке браузера">${icon(side === 'left' ? 'dock_to_left' : 'dock_to_right', 20)}</button>`
+		: '';
 	const closeTitle = 'Закрыть окно';
 
 	return `
