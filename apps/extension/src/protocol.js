@@ -73,24 +73,23 @@ export const CONFIGS = {
 			},
 			{
 				"id": "tg-bot",
-				"title": "Telegram-бот (Serverless / Webhook)",
+				"title": "Telegram-бот (Telegram Serverless)",
 				"icon": "🤖",
-				"summary": "Bot API через setWebhook: HTTPS-эндпоинт, secret_token, ответ 200 сразу; grammY + Hono на Workers / Vercel / Deno Deploy, состояние в KV / D1 / Postgres",
+				"summary": "Код на инфраструктуре Telegram: JS-модули в tgcloud/, деплой npx tgcloud push, встроенная SQLite-база и Bot API из sdk",
 				"stack": [
-					"grammY",
-					"Hono",
-					"Cloudflare Workers / Vercel / Deno Deploy",
-					"setWebhook + secret_token",
-					"KV / D1 / Postgres"
+					"Telegram Serverless (tgcloud)",
+					"Модули: handlers/ endpoints/ lib/ tasks/",
+					"npx tgcloud push / migrate / run",
+					"sdk: api, db, fetch, kv, cache, tasks",
+					"SQLite + schema.js (Drizzle-подобный)"
 				],
 				"lang": "JS",
 				"langs": [
-					"JS",
-					"TS"
+					"JS"
 				],
-				"entry": "src/index.js",
+				"entry": "tgcloud/handlers",
 				"extraLabel": "Своя технология",
-				"extraPlaceholder": "Например: Cloudflare D1, Upstash Redis, Telegram Stars"
+				"extraPlaceholder": "Например: Mini App (Vite), Telegram Stars, schedules"
 			},
 			{
 				"id": "backend-api",
