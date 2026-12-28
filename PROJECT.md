@@ -30,6 +30,7 @@
 
 ## Журнал решений
 
+- 2026-12-28 | Стандартный набор селекторов Syntx для всех проектов | `apps/extension/src/selectors.js` (`DEFAULT_SELECTORS`): input `textarea[data-cy=chat-input-prompt]`, send `button.send-actions__send[data-cy=chat-input-send-btn]`, canvas `.chat-content__wrapper`, user `.chat-message[data-is-bot="false"]`, assistant `.chat-message[data-is-bot="true"]`, model `[data-cy=model-select-value]`, modelOption `button.model-select__item`. `normalizeSelectors` и `resolveBinding` в `background.js` подставляют стандарт вместо пустого поля (content script всегда получает готовые значения); новый биндинг создаётся через `defaultSelectors()`, во вкладке «Селекторы» пустое поле показывает стандарт. Переписывается на конкретный проект, очистка поля = возврат к стандарту — `SELECTORS.md` §2.4.
 - 2026-12-28 | Окно расширения привязано к странице | `layout.page` + `panelVisibleOn()` в `background.js`: если у проектов есть привязки, окно на странице рисуется только на привязанной странице (или на той, где его открыли вручную из иконки); без привязок — как раньше, везде. Закрытие окна и смена страницы сбрасывают `page`.
 - 2026-12-24 | Монорепозиторий `syntx-toolkit` | ядро отделено от клиента: расширение и PWA переиспользуют одни конфиги.
 - 2026-12-24 | 5 слоёв без `svelte/` и `pages/` | `+page.svelte` собирает экран из `widgets` и `features`, лишний слой не нужен.

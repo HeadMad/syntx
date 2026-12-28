@@ -1,5 +1,6 @@
 /** Отрисовка раздела «Настройки»: селекторы, нейросети, промпты, переписка, оркестратор. */
 import { esc, icon, fmtTime, FEATURE_LABELS } from './ui.js';
+import { DEFAULT_SELECTORS } from '../selectors.js';
 
 export const SETTINGS_TABS = [
 	{ id: 'selectors', title: 'Селекторы', icon: 'my_location' },
@@ -22,7 +23,7 @@ export const SELECTOR_FIELDS = [
 function selectorInput(ctx, projectId, binding, field) {
 	const { picking } = ctx;
 	const active = picking && picking.projectId === projectId && picking.bindingId === binding.id && picking.field === field.key;
-	const value = binding.selectors?.[field.key] ?? '';
+	const value = binding.selectors?.[field.key] || DEFAULT_SELECTORS[field.key] || '';
 	return `
 		<div class="field selector-field">
 			<span class="label">${esc(field.label)}</span>

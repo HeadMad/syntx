@@ -5,6 +5,7 @@
  * — бесконечный цикл: очередь задач, задержки, состояние агента.
  */
 import { parseCommands, composeTaskText, DEFAULT_AGENT, MAX_LOG } from './commands.js';
+import { SELECTOR_KEYS, withSelectorDefaults } from './selectors.js';
 
 const STORE_DEFAULTS = { projects: [], bindings: {}, runs: {}, settings: { theme: 'light' } };
 const ALARM = 'syntx-pump';
@@ -322,13 +323,12 @@ function normalizeProject(raw) {
 	};
 }
 
-const SELECTOR_KEYS = ['input', 'send', 'message', 'canvas', 'user', 'assistant', 'model', 'modelOption'];
-
+/** Поля набора селекторов: пустое поле → стандартный селектор Syntx (`selectors.js`). */
 function normalizeSelectors(raw) {
 	const selectors = raw && typeof raw === 'object' ? raw : {};
 	const out = {};
 	for (const key of SELECTOR_KEYS) out[key] = String(selectors[key] ?? '');
-	return out;
+	return withSelectorDefaults(out);
 }
 
 function normalizeBinding(raw) {
@@ -374,7 +374,9 @@ function resolveBinding(state, url, projectId = '') {
 		if (projectId && project.id !== projectId) continue;
 		for (const binding of bindings[project.id] ?? []) {
 			if (!urlMatches(binding.url, url)) continue;
-			if (!best || binding.url.length > best.binding.url.length) best = { project, binding };
+			if (!best || binding.url.length > best.binding.url.length) {
+				best = { project, binding: { ...binding, selectors: normalizeSelectors(binding.selectors) } };
+			}
 		}
 	}
 	return best;

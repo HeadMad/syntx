@@ -287,6 +287,27 @@
 | шестерёнка | `.form-settings__gear` | открывает настройки (модалка/сайдбар) |
 | «Назад»/выход из настроек | `.settings-footer-back__button` | внутри модалки, в сайдбаре не нужен |
 
+### 2.4 Стандартные значения в настройках проекта
+
+Разметка Syntx из §2.2–2.3 зашита как **стандартный набор** — `apps/extension/src/selectors.js` (`DEFAULT_SELECTORS`):
+
+| Поле настроек | Стандартный селектор |
+|---|---|
+| `input` — поле ввода | `textarea[data-cy=chat-input-prompt]` |
+| `send` — кнопка отправки | `button.send-actions__send[data-cy=chat-input-send-btn]` |
+| `canvas` — полотно чата | `.chat-content__wrapper` |
+| `user` — сообщения пользователя | `.chat-message[data-is-bot="false"]` |
+| `assistant` — ответы ИИ | `.chat-message[data-is-bot="true"]` |
+| `model` — переключатель модели | `[data-cy=model-select-value]` |
+| `modelOption` — опции списка моделей | `button.model-select__item` |
+| `message` — сообщения (общий) | пусто, необязательное |
+
+Правила: набор применяется к **каждому проекту** — `normalizeSelectors`/`resolveBinding` в `background.js`
+подставляют стандарт вместо пустого поля, поэтому content script всегда получает готовые значения; новый биндинг
+создаётся сразу заполненным (`defaultSelectors()` в `app.js`); в полях вкладки «Селекторы» показывается записанное
+значение, а если оно пустое — стандартное (`DEFAULT_SELECTORS` в `settings.js`). Переписать поле можно для
+конкретного проекта: сохранённое значение важнее стандартного, очистка поля возвращает стандарт.
+
 ## 3. Назначение в проекте и деградация
 
 - В проекте: `project.selectorSet = "<id>"` (и `selectorSetRev` для справки) — назначается в карточке

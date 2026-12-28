@@ -1,21 +1,25 @@
 # STATE
-## Сделано — окно расширения показывается только на странице привязки
-- Правило (`panelVisibleOn` в `background.js`): страница привязана к проекту → окно можно; привязок нет вовсе → как
-  раньше, на любой странице; привязки есть, страница чужая → окно скрыто, пока его не откроют там вручную из иконки
-  (тогда запоминается `layout.page`). `hasBindings()` — есть ли привязки хоть у одного проекта.
-- Состояние: `layout.page` (нормированный URL ручного открытия) в `normalizeLayout` — в `background.js`, `content.js`,
-  `app/ui.js` (`DEFAULT_LAYOUT.page = ''`), чтобы поле не терялось при нормализации.
-- `background.js`: `content:hello` теперь отдаёт `panel: boolean` (и для непривязанной страницы тоже); клик по иконке
-  считает `allowedHere` и при открытии пишет `page` текущей вкладки, при закрытии — `''`; `panel:undock` и возврат из
-  колонки тоже пишут `page` вкладки.
-- `content.js`: `panelAllowed` из `content:hello`; `syncPanel()` не рисует окно при `!panelAllowed` (снимает iframe);
-  `closePanel()` чистит `panelOpen` и `page`. SPA-переход и смена `bindings` уже дергают `hello()` → пересчёт.
-- Проверено: `node --check` по всем файлам расширения, 8 кейсов `panelVisibleOn` (привязка/подпуть/чужая/ручная/
-  без привязок) — все прошли; `pnpm` в песочнице нет, `ext:check` = только `node --check`.
+## Сделано — стандартный набор селекторов Syntx применяется к каждому проекту
+- Новый модуль `apps/extension/src/selectors.js`: `DEFAULT_SELECTORS` (по разметке из `docs/SELECTORS.md` §2.2–2.3) —
+  input `textarea[data-cy=chat-input-prompt]`, send `button.send-actions__send[data-cy=chat-input-send-btn]`,
+  canvas `.chat-content__wrapper`, user `.chat-message[data-is-bot="false"]`, assistant `.chat-message[data-is-bot="true"]`,
+  model `[data-cy=model-select-value]`, modelOption `button.model-select__item`, `message` — пусто.
+  Плюс `SELECTOR_KEYS`, `defaultSelectors()`, `withSelectorDefaults(raw)` (пустое поле → стандарт, лишние ключи режутся).
+- `background.js`: `SELECTOR_KEYS` импортируется, `normalizeSelectors()` возвращает `withSelectorDefaults(...)`;
+  `resolveBinding()` отдаёт биндинг с уже подставленными стандартами → `content:hello` и все действия content script
+  работают без изменений в `content.js`.
+- `app/app.js`: новый биндинг создаётся с `defaultSelectors()`. `app/settings.js`: поле показывает сохранённое значение,
+  а при пустом — `DEFAULT_SELECTORS[field.key]` (очистка поля = возврат к стандарту, запись значения = переопределение
+  для конкретного проекта).
+- `manifest.json`: `src/selectors.js` добавлен в `web_accessible_resources` (нужен фрейму окна).
+  `apps/extension/package.json`: `selectors.js` в `check`. Документация: `docs/SELECTORS.md` §2.4, журнал в `PROJECT.md`.
+- Проверено: `node --check` по всем изменённым файлам, `manifest.json` валиден, `withSelectorDefaults` —
+  8 ключей, кастомное значение сохраняется, пустое заменяется стандартом, `undefined` → полный стандарт.
 
 ## Изменённые файлы
-- `apps/extension/src/background.js`, `apps/extension/src/content.js`, `apps/extension/src/app/ui.js`, `PROJECT.md`, `.ai/STATE.md`.
+- `apps/extension/src/selectors.js` (новый), `background.js`, `app/app.js`, `app/settings.js`, `manifest.json`,
+  `apps/extension/package.json`, `apps/extension/docs/SELECTORS.md`, `PROJECT.md`, `.ai/STATE.md`.
 
 ## Следующий шаг
-- Проверить в браузере: открыть окно на привязанной странице → на чужой вкладке окна нет, иконка открывает его там
-  (и запоминает страницу); закрыть → окно исчезает и `page` сброшен.
+- Проверить в браузере: привязать страницу → поля «Селекторы» заполнены стандартами; правка поля сохраняется и
+  перекрывает стандарт; очистка возвращает стандарт.

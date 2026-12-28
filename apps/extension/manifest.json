@@ -54,6 +54,7 @@
 				"src/app/app.js",
 				"src/app/app.css",
 				"src/app/ui.js",
+				"src/selectors.js",
 				"src/app/settings.js",
 				"src/app/wizard.js",
 				"src/app/prompts.js",

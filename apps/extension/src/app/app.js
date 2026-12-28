@@ -6,6 +6,7 @@ import {
 	parseState
 } from '../commands.js';
 import { esc, icon, fmtTime, newId, normalizeUrl, normalizeLayout, setByPath } from './ui.js';
+import { defaultSelectors } from '../selectors.js';
 import { renderSettings } from './settings.js';
 import { renderWizard, WIZARD_STEPS } from './wizard.js';
 import { renderPrompts } from './prompts.js';
@@ -735,7 +736,7 @@ async function bindCurrentPage(projectId) {
 		id: newId('bind'),
 		url,
 		title: tab.title ?? '',
-		selectors: { input: '', send: '', message: '', canvas: '', user: '', assistant: '', model: '', modelOption: '' },
+		selectors: defaultSelectors(),
 		createdAt: Date.now(),
 		lastSeenAt: Date.now()
 	};
