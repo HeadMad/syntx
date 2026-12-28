@@ -1,29 +1,32 @@
 # STATE
 
-## Сделано — `apps/extension` 0.4.3: переключатель режима только в окне на странице
-- В **колонке** (`IS_EMBEDDED === false`) кнопки `panel-dock` в шапке нет: в углу остаётся только меню (⋮),
-  своего крестика тоже нет. Выход из колонки — нативный крестик в шапке панели браузера
-  (`syncSidePanelClosed` → `surface='float'`, `columnPending:false`, `docked:false`, `panelOpen:false` —
-  окна нет нигде; вернуть — клик по иконке расширения: `onClicked`, ветка 3 даёт наплыв).
-- В **окне на странице** (`IS_EMBEDDED === true`) кнопка `panel-dock` есть всегда — и у плавающего окна
-  (`mode: 'window'`), и у сайдбара-наплыва (`mode: 'sidebar'`). Всегда `aria-pressed="false"`, title
-  «Открыть в боковой колонке браузера», иконка `dock_to_left`/`dock_to_right` по `layout.side`.
-  Клик → `openBrowserColumn()` (`sidePanel.open()` синхронно в жесте, см. 0.4.2).
-- Из `renderHeader()` убраны `dockActive`, `dockTitle`, `mode` (было `IS_EMBEDDED && mode !== 'sidebar'`).
-- Подсказка в меню теперь своя: у окна на странице — как им пользоваться, в колонке — «Вернуть его на страницу —
-  закройте колонку крестиком в её нативной шапке, затем кликните по иконке расширения».
+## Сделано — спецификация протокола `syntx` v2 (`apps/extension/docs/PROTOCOL.md`)
+Проект, кода нет: описано, как ИИ разговаривает с расширением.
+
+- **Канал**: у модели нет вызова функций → ИИ→расширение только блок ```syntx``` в конце ответа;
+  расширение→ИИ — конверт `<syntx-context v="2" run turn mode>` + текст задачи.
+  Блок: `{"v":2,"run","turn","ops":[…]}`; `ops` ≤ 32, ≤ 64 КБ, по порядку, ошибки не отменяют остальные;
+  идемпотентность по `run`/`turn`; v1 (`cmd`) читается как v2 (`op`).
+- **Три режима**: `flow` (модель в конце ответа сама ставит `next`/`queue`), `plan` (ход 0 — только `plan`
+  из шагов с `deps`/`budget`/`model`/`prompt`; дальше по одному шагу, отчёт `step` со статусом,
+  коррективы `plan.patch {add,update,remove}`, retry до `budget`, последний шаг → авто-`stop`),
+  `debug` (отдельный чат/ран: `map` → сокращённая карта страницы ≤ 120 узлов / 8 КБ с ключами `n<k>`
+  и именами `role~…` → `inspect` (селекторы-кандидаты с `×N`) → `probe` → `bind` → `stop`;
+  после записи — `settings.bindings[service]`; `next`/`plan` в debug запрещены).
+- **Промпты**: библиотека run'а `run.prompts`, задача несёт `prompt:"name"`, модель может прислать
+  `{"op":"prompt","name","text"}` и сослаться в том же блоке; плейсхолдеры `{{state.key}}`, `{{turn}}`.
+- **Контекст**: `prune` (метки `data-syntx-msg`, цели `#a1`, `caps.prune: delete/truncate/collapse`,
+  ≤ 6 реплик за run, не трогаем стартовый промпт/план/последние 2) и `compact` (дайджест → новый чат →
+  `turn=0`), авто `need: compact` при 12 ходах / 60 000 символах.
+- **Ошибки**: `bad-json`, `unknown-op`, `bad-fields`, `stale-run`, `unknown-step`, `limit-exceeded`,
+  `not-allowed-in-mode`, `prune-unsupported`, `stale-node`, `selector-miss` → `errors[]` в конверт.
+- **Impact map** (§9) и 4 открытых вопроса (§10): делать ли `prune` вообще, переключать ли модель,
+  привязка на сервис или на шаблон URL, отдельная ли дешёвая модель для `digest`.
 
 ## Изменённые файлы
-- `apps/extension/src/app/app.js`, `apps/extension/README.md`, `apps/extension/manifest.json` (0.4.3).
-
-## Проверено
-- app (embedded): кнопка `panel-dock` есть у сайдбара (не активна, title «Открыть в боковой колонке браузера»),
-  есть у плавающего окна (шапка: `panel-dock,toggle-menu,panel-close`), у левого сайдбара `dock_to_left`;
-  перед `sidePanel.open()` нет сообщений в фон; при отказе — `opened:false` + флеш-подсказка. Зелёный.
-- side (колонка): кнопки `panel-dock` нет, своего крестика нет, в шапке только `toggle-menu`;
-  `claimColumn` при загрузке, заглушка при `surface='float'`. Зелёный.
-- content и bg (30 проверок) — зелёные, поведение фона не менялось. `npm run check` ок.
+- `apps/extension/docs/PROTOCOL.md` (новый), `PROJECT.md` (журнал решений + ссылка).
 
 ## Следующий шаг
-- Chrome: в колонке в шапке только меню; клик крестика панели закрывает колонку, окна на странице нет;
-  клик по иконке расширения возвращает наплыв, у наплыва и плавающего окна есть кнопка выноса в колонку.
+- Решить §10, затем: `src/protocol/{parse,validate,envelope}.js` + `src/run/runState.js` (flow/plan)
+  и `src/adapters/chatgpt.js` (map/inspect/probe/bind) под `debug`; блок-спека v2 — в
+  `packages/protocol/configs/commands.config.json`.

@@ -35,10 +35,12 @@
 - 2026-12-24 | Свои роли и навыки — в localStorage, не в протоколе | протокол остаётся декларативным и версионируемым.
 - 2026-12-24 | Шаринг через `#cfg=` без сервера | ссылка мгновенно открывает проект на другом устройстве; PAT по умолчанию вырезан.
 - 2026-12-24 | `allowBuilds: esbuild` в `pnpm-workspace.yaml` | pnpm 12 требует явного разрешения build-скриптов.
+- 2026-12-24 | Протокол `syntx` v2: три режима (`flow`/`plan`/`debug`) + `prompt`/`prune`/`compact` | у модели нет вызова функций, поэтому единственный канал — блок ```syntx``` в конце ответа; конверт `<syntx-context>` несёт план, состояние и ошибки — см. `apps/extension/docs/PROTOCOL.md`.
+- 2026-12-24 | Отладка селекторов — отдельный run в отдельном чате | сокращённая карта страницы ≤ 8 КБ и `inspect`/`probe`/`bind` вместо портящего рабочую переписку HTML.
 
 ## Протокол команд агента
 
-`packages/protocol/configs/commands.config.json` + `compiler/buildCommands.js`: блок ```syntx``` в конце ответа модели (next, queue, wait, set, open, notify, stop) встроен в системный и стартовый промпты. Расширение `apps/extension` (MV3, без сборки) разбирает блок, привязывает проект к страницам чата и крутит бесконечный цикл задач.
+`packages/protocol/configs/commands.config.json` + `compiler/buildCommands.js`: блок ```syntx``` в конце ответа модели (next, queue, wait, set, open, notify, stop) встроен в системный и стартовый промпты. Расширение `apps/extension` (MV3, без сборки) разбирает блок, привязывает проект к страницам чата и крутит бесконечный цикл задач. Спецификация следующей версии — `apps/extension/docs/PROTOCOL.md` (v2: режимы `flow`/`plan`/`debug`, библиотека промптов, `prune`/`compact`).
 
 ## Расширение (apps/extension, 0.3)
 
