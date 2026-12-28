@@ -38,6 +38,8 @@
 - 2026-12-24 | Протокол `syntx` v2: три режима (`flow`/`plan`/`debug`) + `prompt`/`prune`/`compact` | у модели нет вызова функций, поэтому единственный канал — блок ```syntx``` в конце ответа; конверт `<syntx-context>` несёт план, состояние и ошибки — см. `apps/extension/docs/PROTOCOL.md`.
 - 2026-12-24 | Отладка селекторов — отдельный run в отдельном чате | сокращённая карта страницы ≤ 8 КБ и `inspect`/`probe`/`bind` вместо портящего рабочую переписку HTML.
 
+- 2026-12-24 | Блок команд — `<<<syntx … >>>`, а не код-фенс | полотно рендерит markdown: фенс превращается в `<pre>` и сливается с кодом ответа; `<<<` переживает любой рендерер и ищется регексом (старые формы тоже читаем).
+- 2026-12-24 | Наборы настроек — профили сервисов (`profiles/<id>.json`) + синк через репо по PAT | расширение не привязано к Syntx: `syntx-text`/`syntx-image`/`syntx-video`/`chatgpt`/`claude`/`gemini`; локально всегда, синк — по кнопке, токен только в `chrome.storage.local` и только в background — см. `apps/extension/docs/PROFILES.md`.
 ## Протокол команд агента
 
 `packages/protocol/configs/commands.config.json` + `compiler/buildCommands.js`: блок ```syntx``` в конце ответа модели (next, queue, wait, set, open, notify, stop) встроен в системный и стартовый промпты. Расширение `apps/extension` (MV3, без сборки) разбирает блок, привязывает проект к страницам чата и крутит бесконечный цикл задач. Спецификация следующей версии — `apps/extension/docs/PROTOCOL.md` (v2: режимы `flow`/`plan`/`debug`, библиотека промптов, `prune`/`compact`).
