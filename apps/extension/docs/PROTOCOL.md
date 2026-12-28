@@ -82,7 +82,7 @@
 | `map` | `limit?` | попросить свежую сокращённую карту страницы |
 | `inspect` | `keys:["n5"]`, `mode:"selectors"\|"html"`, `depth?`, `limit?` | детали по узлам из карты |
 | `markup` | `target` \| `selector`, `depth?`, `limit?` | попросить кусок разметки узла — ответ придёт блоком `<<<syntx-html … >>>` (≤ 4 КБ) |
-| `probe` | `selector`, `expect?` | проверить селектор: сколько нашлось |
+| `probe` | `selector`, `mode?:"count"\|"text"\|"state"\|"options"`, `expect?` | проверить селектор: `×N` / текст / `on-off` тумблера / **список опций кастомного дропдауна** (раскроет, прочитает, закроет `Escape`) |
 | `bind` | `key`, `selector`, `kind?`, `verify?` (или `selectors:{…}`) | записать поле в **набор селекторов проекта** (`by:"debug"\|"wizard"`, `at`, `gen`) |
 | `ask` | `text`, `pick?` | попросить человека: кликнуть элемент (`pick:"send"`) или ответить; результат уходит в чат как `picked: {key, selector, html}` |
 | `done` | `status?` | настройка закончена (в мастере — шаг «итог: проверить все → сохранить») |
@@ -315,6 +315,7 @@ errors: stale-node n5 (gen g41 → g42), карта обновлена
 | `content.js` | метки `data-syntx-msg`, вставка seed для `compact`, чтение ответа |
 | `app/settings` | `mode`, `debug.enabled`, `limits`, `prompts`, `selectorSets` (см. SELECTORS.md), `github` |
 | `src/sets/` | схема набора селекторов, редактор полей (add/remove/reorder), пикер, `probe`, встроенные `sets/<id>.json` |
+| `src/sets/controls.js` | `select` (каскад уровней: открыть → ждать список → сопоставить опцию → клик → сверить `current`), `toggle` (state), `tabs`; нормализация меток опций |
 | `src/wizard/` | мастер «Тестовый чат»: панель, парсер ответов ИИ (`markup`/`probe`/`bind`/`ask`/`done`), вставка `<<<syntx-html … >>>` |
 | `src/sync/github.js` | Contents API: pull/push наборов (`sets/<id>.json` + `index.json`), конфликты по `sha`, токен только в background |
 | `content.js` | `pick`-пикер (клик по элементу → селектор), вставка/отправка сообщений из мастера, чтение `<<<syntx>>>` и `<<<syntx-html … >>>` |
