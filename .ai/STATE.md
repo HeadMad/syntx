@@ -1,25 +1,29 @@
 # STATE
 
-## Сделано — спека v2: маркер `<<<syntx … >>>`, профили сервисов, решения по §10
-- **Блок** в ответе ИИ больше не фенс: `<<<syntx` … `>>>` (полотно рендерит markdown, фенс → `<pre>` и
-  сливается с кодом). `BLOCK_RE=/<<<\s*syntx\s*([\s\S]*?)>>>/gi`, берём последний, читаем `textContent`
-  (раскодирован из `&lt;`), старые формы (` ```syntx `, `[[syntx:…]]`) принимаем; начата с новой строки, без отступа.
-- **Наборы настроек = профили сервисов** (`docs/PROFILES.md`): `id/title/rev/match{hosts,paths,priority}`,
-  `fields` (composer, send, stop, messages, assistant, answer, model{picker,current,item}), `caps`
-  (prune/newChat/attach/models), `extract{anchors,depth}`. В комплекте `syntx-text`, `syntx-image`,
-  `syntx-video`, `chatgpt`, `claude`, `gemini`; локально в `chrome.storage.local` (local-first),
-  синк — кнопками «Сохранить/Загрузить» через Contents API, конфликты по `sha`/`rev`, PAT только
-  в `chrome.storage.local` и только в background, в пушимые файлы не попадает.
-- **§10 закрыт**: 1) `prune` → только `truncate` по умолчанию, `delete` — галочкой с предупреждением,
-  основной путь `compact`; 2) `model` реально переключаем кликами по UI (`model.picker/item/current`,
-  ждём до 3 с, иначе `model-switch-failed`); 3) привязка — к профилю по host/path; 4) `digest` — та же
-  модель, промпт `system:digest`, можно `"model":"fast"`.
-- Impact map §9 дополнен: `src/profiles/`, `src/sync/github.js`, `settings.profiles/activeProfile/github`.
+## Сделано — наборы селекторов как отдельные сущности + мастер «Тестовый чат»
+- `docs/PROFILES.md` → **`docs/SELECTORS.md`** (профилей больше нет).
+- **Набор селекторов** — отдельная сущность библиотеки (`id`, `name`, `rev`, `fields[]`, `extract?`,
+  `caps?`), **не привязан к странице**; проект назначает себе `project.selectorSet` (селект в карточке
+  проекта: «Редактировать» — общий набор, «Создать свой» — копия). Без набора — автоопределение.
+- **Поля гибкие**: список `fields: [{key,label,kind,selector,required?,multi?,note?,value?,item?,models?}]`,
+  в редакторе «+ поле» / крестик / переставить; well-known ключи `composer, send, stop, messages,
+  assistant, answer, newChat, model`; свои ключи — `{{field.<key>}}`, `probe`, `bind`. `required` с `×0` →
+  поле на автоопределении + жёлтая пометка «набор неполный».
+- **Миграция**: `bindings[projectId][].selectors` (`input/send/canvas/user/assistant/model/modelOption`) →
+  набор `custom-<projectId>`; `bindings` остаются списком страниц без селекторов.
+- **Мастер «Тестовый чат»** (`SELECTORS.md` §5): выбираем сервис → расширение открывает новую вкладку +
+  панель мастера, даёт текст-инструкцию для ИИ; ИИ в ответе шлёт `<<<syntx>>>` с `markup` / `probe` /
+  `bind` / `ask{pick}` / `done`; мастер кнопками «Прислать разметку» (вставляет `<<<syntx-html gen of>`,
+  ≤ 4 КБ), «Проверить», «Проверить и записать», пикером (`picked: {key, selector, html}`); черновик →
+  «Проверить все» → «Сохранить» (`rev++`, `by:"wizard"`). ≤ 30 ходов, только чтение DOM + запись поля.
+- **PROTOCOL.md**: §2.3 дополнен `markup`/`ask`/`done`, `bind` — в набор проекта; ссылки и §9/§10 п.3
+  переписаны; добавлено, что тот же протокол у мастера и у авто-`debug`.
+- Прочее: `README.md` расширения, журнал решений в `PROJECT.md`.
 
 ## Изменённые файлы
-- `apps/extension/docs/PROTOCOL.md`, `apps/extension/docs/PROFILES.md` (новый),
-  `apps/extension/README.md`, `PROJECT.md`.
+- `apps/extension/docs/SELECTORS.md` (переименован из PROFILES.md, переписан),
+  `apps/extension/docs/PROTOCOL.md`, `apps/extension/README.md`, `PROJECT.md`.
 
 ## Следующий шаг
-- Реализация: `src/protocol/{parse,validate,envelope}.js` (новый маркер), `src/profiles/` + вкладка
-  «Синхронизация» в настройках, затем `src/run/runState.js` (flow/plan) и адаптер `syntx-text` под debug.
+- Код: `src/sets/` (схема набора, редактор полей, picker, probe) → `src/wizard/` (панель + парсер
+  `markup/probe/bind/ask/done` + вставка `<<<syntx-html>>>`) → миграция `bindings[].selectors`.

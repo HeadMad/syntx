@@ -3,7 +3,8 @@
 Статус: проект (обсуждается), не реализовано. Расширение сейчас говорит на v1 (`commands.config.json`:
 `next`, `queue`, `wait`, `set`, `open`, `notify`, `stop`).
 
-См. также [`PROFILES.md`](PROFILES.md) — наборы настроек (профили сервисов) и синхронизация через репозиторий.
+См. также [`SELECTORS.md`](SELECTORS.md) — наборы селекторов (отдельные сущности, назначаются проекту),
+мастер «Тестовый чат» и синхронизация через репозиторий.
 
 ## 0. Жёсткие рамки
 
@@ -80,11 +81,17 @@
 |---|---|---|
 | `map` | `limit?` | попросить свежую сокращённую карту страницы |
 | `inspect` | `keys:["n5"]`, `mode:"selectors"\|"html"`, `depth?`, `limit?` | детали по узлам из карты |
+| `markup` | `target` \| `selector`, `depth?`, `limit?` | попросить кусок разметки узла — ответ придёт блоком `<<<syntx-html … >>>` (≤ 4 КБ) |
 | `probe` | `selector`, `expect?` | проверить селектор: сколько нашлось |
-| `bind` | `selectors:{name:"css"}`, `verify?` | записать селекторы в активный профиль (`fields`) |
+| `bind` | `key`, `selector`, `kind?`, `verify?` (или `selectors:{…}`) | записать поле в **набор селекторов проекта** (`by:"debug"\|"wizard"`, `at`, `gen`) |
+| `ask` | `text`, `pick?` | попросить человека: кликнуть элемент (`pick:"send"`) или ответить; результат уходит в чат как `picked: {key, selector, html}` |
+| `done` | `status?` | настройка закончена (в мастере — шаг «итог: проверить все → сохранить») |
 
 - В `debug` запрещены `next`/`queue`/`plan*` → `not-allowed-in-mode`.
 - `probe` умеет только `count`/`text` (никаких кликов в отладке — чтобы не сломать чат).
+- Тот же протокол используют и мастер «Тестовый чат» (`SELECTORS.md` §5), и авто-`debug`: в мастере
+  человек исполняет `markup`/`ask` кнопками, а `markup`-ответ вставляется в чат блоком
+  `<<<syntx-html gen="…" of="composer"> … <<<end`.
 
 ### 2.4 Контекст
 
@@ -177,8 +184,8 @@ errors: stale-node n5 (gen g41 → g42), карта обновлена
 ### 4.3 `debug` — сам себе настраивает селекторы
 
 Отдельный чат, отдельный run; рабочая переписка им не засоряется. Включается в настройках
-(«Отладочный режим» + выбор сервиса) — отдельный флаг `settings.debug.enabled`, привязка к сервису
-она не заменяет: `settings.profiles[profileId].fields`.
+(«Отладочный режим» + выбор набора) — отдельный флаг `settings.debug.enabled`; пишет он в **набор
+селекторов проекта** (`project.selectorSet`, см. SELECTORS.md), а не в «привязку к странице».
 
 Цикл (4–6 ходов):
 
@@ -205,7 +212,7 @@ errors: stale-node n5 (gen g41 → g42), карта обновлена
    Хочет HTML — `mode:"html"`, `depth:2` (обрезается до 4 КБ на узел).
 3. `probe {selector:"#prompt-textarea", expect:1}` → `×1` ок / `×0`/`×7` мимо.
 4. `bind {selectors:{composer:"#prompt-textarea", send:"button[data-testid=send-button]", messages:"div.grow", assistant:"div.grow > div[data-message-author-role=assistant]"}, verify:true}`
-   → расширение проверяет каждый селектор на количество, пишет `settings.profiles[profileId].fields`,
+   → расширение проверяет каждый селектор на количество, пишет поле в набор селекторов (`project.selectorSet`),
    отдаёт `{ok:true, counts:{…}}` или `{ok:false, misses:[…]}`.
 5. `stop {status:'done'}`.
 
@@ -214,7 +221,7 @@ errors: stale-node n5 (gen g41 → g42), карта обновлена
   открывает debug-run с картой страницы, план переносится (`state.plan` в конверте).
 - **сервисность**: адаптер сервиса (`serviceId`, `map()`, `inspect()`, `probe()`, `bind()`, `caps`)
   решает, что снимать; карты у ChatGPT / Claude / Gemini свои.
-- **владение**: у поля профиля хранится `v`, `by:'debug'`, `at`, `model`, `gen` — чтобы потом
+- **владение**: у поля набора хранится `v`, `by:'debug'`, `at`, `model`, `gen` — чтобы потом
   понимать, чьи селекторы и когда протухли.
 
 ## 5. Промпты
@@ -289,9 +296,11 @@ errors: stale-node n5 (gen g41 → g42), карта обновлена
 | `src/run/runState.js` | `run` в storage, конечные автоматы `flow`/`plan`/`debug` |
 | `src/adapters/<service>.js` | `map`, `inspect`, `probe`, `bind`, `caps` (prune/truncate/newChat) |
 | `content.js` | метки `data-syntx-msg`, вставка seed для `compact`, чтение ответа |
-| `app/settings` | `mode`, `debug.enabled`, `limits`, `prompts`, `profiles` (см. PROFILES.md), `activeProfile`, `github` |
-| `src/profiles/` | схема профиля, match по host/path, встроенные `profiles/<id>.json`, CRUD |
-| `src/sync/github.js` | Contents API: pull/push профилей, конфликты по `sha`, токен только в background |
+| `app/settings` | `mode`, `debug.enabled`, `limits`, `prompts`, `selectorSets` (см. SELECTORS.md), `github` |
+| `src/sets/` | схема набора селекторов, редактор полей (add/remove/reorder), пикер, `probe`, встроенные `sets/<id>.json` |
+| `src/wizard/` | мастер «Тестовый чат»: панель, парсер ответов ИИ (`markup`/`probe`/`bind`/`ask`/`done`), вставка `<<<syntx-html … >>>` |
+| `src/sync/github.js` | Contents API: pull/push наборов (`sets/<id>.json` + `index.json`), конфликты по `sha`, токен только в background |
+| `content.js` | `pick`-пикер (клик по элементу → селектор), вставка/отправка сообщений из мастера, чтение `<<<syntx>>>` и `<<<syntx-html … >>>` |
 | `packages/protocol/configs/commands.config.json` | блок-спека v2 для системных и стартовых промптов |
 | `apps/pwa` | без изменений: текст блока приходит из `configs` |
 
@@ -300,14 +309,14 @@ errors: stale-node n5 (gen g41 → g42), карта обновлена
 1. **`prune`** — не удаляем, а **сжимаем**: основной путь — `compact`; `prune` работает в режиме
    `truncate` (есть «редактировать сообщение» → заменить текст на «(сжато)»). Режим `delete`
    (удаление user-реплики с поддеревом) — **выключен по умолчанию**, включается галочкой в настройках
-   профиля с явным предупреждением «уносит и ответы модели». Всё остальное — как в §6.1 (≤ 6 реплик,
+   набора с явным предупреждением «уносит и ответы модели». Всё остальное — как в §6.1 (≤ 6 реплик,
    не трогаем стартовый промпт/план/последние 2).
-2. **`model`** — переключаем **реально**, кликами по UI сервиса (поля профиля `model.picker` / `model.item` /
-   `model.current`): открыть пикер → кликнуть пункт `{{model}}` → ждать до 3 с, пока `model.current`
+2. **`model`** — переключаем **реально**, кликами по UI сервиса (поля набора `model` (`selector` / `item` / `value`)): открыть пикер → кликнуть пункт `{{model}}` → ждать до 3 с, пока `model.current`
    покажет нужное значение. Не сработало — пишем `errors: model-switch-failed`, задачу не валим, работаем дальше.
-   Если у профиля `caps.models` пуст — просто передаём `model` в конверте как рекомендацию.
-3. **Привязка** — не «сервис», а **профиль** (набор настроек): `match.hosts` + `match.paths`, внутри Syntx
-   отдельные профили `syntx-text` / `syntx-image` / `syntx-video`. Подробно — `PROFILES.md`.
+   Если у набора `models` пуст — просто передаём `model` в конверте как рекомендацию.
+3. **Привязка** — к **набору селекторов**: наборы отдельные сущности в библиотеке (не привязаны к странице),
+   проект назначает себе `project.selectorSet`; встроенные `syntx-text` / `syntx-image` / `syntx-video` / `chatgpt` / …,
+   свои создаются и редактируются в настройках; поля набора гибко добавляются/удаляются. Подробно — `SELECTORS.md`.
 4. **`digest`** — та же модель, отдельный промпт `system:digest` в библиотеке рана (переопределяется как любой
    другой). Отдельную дешёвую модель не заводим; в `compact` можно указать `"model":"fast"` — сработает,
-   если профиль умеет переключение (см. п.2).
+   если набор умеет переключение (см. п.2).
