@@ -1,36 +1,29 @@
 # STATE
 
-## Сделано — `apps/extension` 0.4.2: колонка снова открывается (жест пользователя + `columnPending`)
-- Причина регресса 0.4.1: в `openBrowserColumn()` перед `chrome.sidePanel.open()` стоял `await sendMessage('panel:enable')`.
-  Chrome открывает колонку только внутри жеста — любой `await` до `open()` его съедает, `open()` молча отказывал.
-  Дальше фон писал `surface='column'` (наплыв исчезал), а `onClicked` видел `surface='column'` и переключал НА float —
-  колонка не открывалась никогда.
-- Правило: `sidePanel.open()` — первым действием обработчика, без await перед ним.
-  - `app.js`: `resolveBrowserWindow()` кэширует `windowId` при старте фрейма; `openBrowserColumn()` вызывает `open()`
-    синхронно в клике, затем шлёт `panel:open-side, opened`. `enableColumnForTab()` заранее включает панель для вкладки.
-  - `background.js`: `handleIconClick(tab, snapshot)` решает по `cachedState` (кэш storage, обновляется `storage.onChanged`),
-    поэтому `onClicked` тоже зовёт `open()` без await; при холодном старте фон дочитывает storage, а при потере жеста
-    ставит `columnPending:true` — следующий клик по иконке откроет колонку.
-- `panel:open-side`: `opened=true` → `surface='column'`, `columnPending:false`, `docked:true`, `panelOpen:false`,
-  `panelPingAt:now`; `opened=false` → окно на странице НЕ трогаем, `columnPending:true`, ответ `{ok:true,pending:true}`
-  (флеш «Колонка откроется по клику на иконку расширения»).
-- `onClicked`: (1) column + панель жива (`panelAliveOf`: порт или свежий `panelPingAt` < 6 с — переживает перезапуск фона) →
-  float + `panelOpen:true` + закрыть колонку + refresh; (2) column без живой панели или `columnPending` → `open()` здесь же;
-  (3) иначе — показать/скрыть окно на странице.
-- `closeSidePanel`: `sidePanel.close()` если есть, иначе `setOptions({tabId, enabled:false})` + возврат `enabled:true`
-  через 800 мс (выключенную панель `open()` не поднимает). Порядок: закрыть колонку → потом `refreshAllTabs`.
-- `syncSidePanelOpened/Closed` чистят `columnPending`, `syncSidePanelClosed` пишет `panelPingAt:0`.
+## Сделано — `apps/extension` 0.4.3: переключатель режима только в окне на странице
+- В **колонке** (`IS_EMBEDDED === false`) кнопки `panel-dock` в шапке нет: в углу остаётся только меню (⋮),
+  своего крестика тоже нет. Выход из колонки — нативный крестик в шапке панели браузера
+  (`syncSidePanelClosed` → `surface='float'`, `columnPending:false`, `docked:false`, `panelOpen:false` —
+  окна нет нигде; вернуть — клик по иконке расширения: `onClicked`, ветка 3 даёт наплыв).
+- В **окне на странице** (`IS_EMBEDDED === true`) кнопка `panel-dock` есть всегда — и у плавающего окна
+  (`mode: 'window'`), и у сайдбара-наплыва (`mode: 'sidebar'`). Всегда `aria-pressed="false"`, title
+  «Открыть в боковой колонке браузера», иконка `dock_to_left`/`dock_to_right` по `layout.side`.
+  Клик → `openBrowserColumn()` (`sidePanel.open()` синхронно в жесте, см. 0.4.2).
+- Из `renderHeader()` убраны `dockActive`, `dockTitle`, `mode` (было `IS_EMBEDDED && mode !== 'sidebar'`).
+- Подсказка в меню теперь своя: у окна на странице — как им пользоваться, в колонке — «Вернуть его на страницу —
+  закройте колонку крестиком в её нативной шапке, затем кликните по иконке расширения».
 
 ## Изменённые файлы
-- `apps/extension/src/{background.js,app/app.js}`, `apps/extension/manifest.json` (0.4.2), `apps/extension/README.md`.
+- `apps/extension/src/app/app.js`, `apps/extension/README.md`, `apps/extension/manifest.json` (0.4.3).
 
 ## Проверено
-- bg (мок chrome, 30 проверок): жест из окна не дошёл → окно остаётся, `columnPending`; клик по иконке при `columnPending`
-  и при `surface='column'` с мёртвой панелью (`panelPingAt` старый) → `sidePanel.open()` вызван СИНХРОННО, режим остаётся
-  колонкой; живая панель → клик возвращает наплыв и закрывает колонку; панель снова `enabled:true` через 800 мс. Зелёный.
-- app: `sidePanel.open` уходит синхронно в том же тике, что и клик, с `windowId`; перед ним нет сообщений в фон; при отказе —
-  `opened:false` и флеш-подсказка. side/content — зелёные. `npm run check` ок.
+- app (embedded): кнопка `panel-dock` есть у сайдбара (не активна, title «Открыть в боковой колонке браузера»),
+  есть у плавающего окна (шапка: `panel-dock,toggle-menu,panel-close`), у левого сайдбара `dock_to_left`;
+  перед `sidePanel.open()` нет сообщений в фон; при отказе — `opened:false` + флеш-подсказка. Зелёный.
+- side (колонка): кнопки `panel-dock` нет, своего крестика нет, в шапке только `toggle-menu`;
+  `claimColumn` при загрузке, заглушка при `surface='float'`. Зелёный.
+- content и bg (30 проверок) — зелёные, поведение фона не менялось. `npm run check` ок.
 
 ## Следующий шаг
-- Chrome: наплыв → кнопка «в колонку» → колонка открылась, наплыва нет. Если колонка не открылась — флеш-подсказка,
-  затем клик по иконке расширения открывает колонку. Из колонки: кнопка «Вернуть окном на страницу» или клик по иконке → наплыв.
+- Chrome: в колонке в шапке только меню; клик крестика панели закрывает колонку, окна на странице нет;
+  клик по иконке расширения возвращает наплыв, у наплыва и плавающего окна есть кнопка выноса в колонку.
