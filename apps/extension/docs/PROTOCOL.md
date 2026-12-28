@@ -94,6 +94,10 @@
   опции `attr` → `template` → `text` → `contains`; не нашли — `select-failed` и в `errors` — `shown: […]`.
   Настоящий `<select>` — отдельный `kind: native` (просто `value` + `input`/`change`). Подробно — SELECTORS.md §2.1.
 - `toggle` — `state: aria-checked | data-state | class`, клик → перечитать → `toggle-failed`.
+  У Element Plus `aria-checked` — на `input.el-switch__input` внутри `div.el-switch`, а клик — по обёртке:
+  поэтому у `toggle` есть `click` (куда кликать) отдельно от `selector` (где читать состояние).
+  Поповеры `el-select` телепортируются в `body` — `item`/`list` искать по `document`, только видимые,
+  при нескольких — последний (см. SELECTORS.md §2.1–2.2).
 - Тот же протокол используют и мастер «Тестовый чат» (`SELECTORS.md` §5), и авто-`debug`: в мастере
   человек исполняет `markup`/`ask` кнопками, а `markup`-ответ вставляется в чат блоком
   `<<<syntx-html gen="…" of="composer"> … <<<end`.

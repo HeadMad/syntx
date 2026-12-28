@@ -27,37 +27,68 @@
   "id": "syntx-text",
   "name": "Syntx · текст и код",
   "builtin": true,
-  "rev": 3,
-  "updatedAt": "2026-12-24T10:00:00Z",
+  "rev": 4,
+  "updatedAt": "2026-12-24T12:00:00Z",
+  "root": ".settings-dialog",
   "fields": [
-    { "key": "composer",  "label": "Поле ввода",         "kind": "textarea", "selector": "textarea#prompt",        "required": true },
-    { "key": "send",      "label": "Кнопка отправки",    "kind": "button",   "selector": "button[data-testid=send]", "required": true },
-    { "key": "stop",      "label": "Стоп-генерация",     "kind": "button",   "selector": "button[data-testid=stop]" },
-    { "key": "messages",  "label": "Полотно чата",       "kind": "list",     "selector": "[data-msg-list] > *",      "required": true },
-    { "key": "assistant", "label": "Ответы ИИ",          "kind": "list",     "selector": "[data-role=assistant]",    "required": true },
-    { "key": "answer",    "label": "Последний ответ",    "kind": "block",    "selector": "[data-role=assistant]:last-child" },
-    { "key": "newChat",   "label": "Новый чат",          "kind": "button",   "selector": "button[data-testid=new-chat]" },
-    { "key": "model",     "label": "Модель", "kind": "customSelect",
-      "levels": [
-        { "open": "button[data-family-picker]", "list": "[role=listbox]",
-          "option": { "by": "text", "value": "Claude" },  "current": "button[data-family-picker] .value" },
-        { "open": "button[data-preset-picker]", "list": "[role=listbox]",
-          "option": { "by": "contains", "value": "Haiku 5.5" }, "current": "button[data-preset-picker] .value" }
-      ],
-      "models": ["Claude Haiku 5.5", "Claude Sonnet 5"], "wait": 600 },
+    { "key": "openSettings", "label": "Открыть настройки", "kind": "button", "selector": "…шестерёнка в шапке…", "note": "ставится пикером" },
+    { "key": "composer",  "label": "Поле ввода",      "kind": "textarea", "selector": "textarea#prompt", "required": true },
+    { "key": "send",      "label": "Кнопка отправки", "kind": "button",   "selector": "button[data-testid=send]", "required": true },
+    { "key": "messages",  "label": "Полотно чата",    "kind": "list",     "selector": "[data-msg-list] > *", "required": true },
+    { "key": "assistant", "label": "Ответы ИИ",       "kind": "list",     "selector": "[data-role=assistant]", "required": true },
+    { "key": "render",    "label": "Рендер файла",    "kind": "block",    "selector": "…" },
+    { "key": "modelOv",   "label": "Модель у рендера", "kind": "chip",    "selector": "[data-cy=…]" },
 
-    { "key": "thinking",  "label": "Размышление",      "kind": "toggle", "selector": "[data-cap=thinking] [role=switch]",  "state": "aria-checked" },
-    { "key": "planning",  "label": "Планирование",     "kind": "toggle", "selector": "[data-cap=planning] [role=switch]",  "state": "aria-checked" },
-    { "key": "web",       "label": "Поиск в интернете","kind": "toggle", "selector": "[data-tool=web] [role=switch]",      "state": "aria-checked" },
-    { "key": "terminal",  "label": "Терминал",         "kind": "toggle", "selector": "[data-tool=terminal] [role=switch]", "state": "aria-checked" },
-    { "key": "sysPrompt", "label": "Системный промпт","kind": "textarea", "selector": "textarea[data-system-prompt]" },
-    { "key": "sysScope",  "label": "Область промпта",  "kind": "tabs",
-      "options": [ { "value": "common",  "selector": "[role=tab]:has-text('Общий')" },
-                   { "value": "model",   "selector": "[role=tab]:has-text('Для модели')" } ] },
+    { "key": "model", "label": "Модель", "kind": "customSelect", "levels": [
+        { "open": "[data-cy=ai-select-dialog-dropdown-menu] .el-select__wrapper",
+          "item": ".el-select-dropdown__item",
+          "option": { "by": "text", "value": "Claude" },
+          "current": "[data-cy=ai-select-dialog-dropdown-menu] .dialog-ai-select__option-label" },
+        { "open": "[data-cy=model-select-value]",
+          "item": "[role=option]",
+          "option": { "by": "contains", "value": "Haiku 5.5" },
+          "current": "[data-cy=model-select-value] .model-select__value-label" }
+      ], "models": ["Claude Haiku 5.5", "Claude Sonnet 5"], "wait": 600 },
 
-    { "key": "price",     "label": "Цена позиции",   "kind": "text",   "selector": "[data-price]" }
+    { "key": "modelFilter", "label": "Фильтр моделей", "kind": "toggle",
+      "selector": "[data-cy=model-filter]", "state": "class", "stateOn": "model-filter--open",
+      "click": "[data-cy=model-filter-toggle]" },
+    { "key": "freeChip",  "label": "Фильтр: бесплатные", "kind": "chip", "selector": "[data-cy=model-filter-free]" },
+    { "key": "lvl1",      "label": "Фильтр: низкий",     "kind": "chip", "selector": "[data-cy=model-filter-level-1]" },
+    { "key": "lvl2",      "label": "Фильтр: средний",    "kind": "chip", "selector": "[data-cy=model-filter-level-2]" },
+    { "key": "lvl3",      "label": "Фильтр: высокий",    "kind": "chip", "selector": "[data-cy=model-filter-level-3]" },
+    { "key": "lvl4",      "label": "Фильтр: максимум",   "kind": "chip", "selector": "[data-cy=model-filter-level-4]" },
+    { "key": "filterReset","label": "Сброс фильтра",     "kind": "button","selector": "[data-cy=model-filter-reset]" },
+
+    { "key": "thinking",  "label": "Размышление",      "kind": "toggle",
+      "selector": "[data-cy=toggle-llm-capability-thinking] input.el-switch__input", "state": "aria-checked",
+      "click": "[data-cy=toggle-llm-capability-thinking]" },
+    { "key": "planning",  "label": "Планирование",     "kind": "toggle",
+      "selector": "[data-cy=toggle-llm-capability-planning] input.el-switch__input", "state": "aria-checked",
+      "click": "[data-cy=toggle-llm-capability-planning]" },
+    { "key": "web",       "label": "Поиск в интернете","kind": "toggle",
+      "selector": "[data-cy=toggle-llm-tool-search] input.el-switch__input", "state": "aria-checked" },
+    { "key": "code",      "label": "Интерпретатор кода","kind": "toggle",
+      "selector": "[data-cy=toggle-llm-tool-code] input.el-switch__input", "state": "aria-checked" },
+    { "key": "shell",     "label": "Терминал",         "kind": "toggle",
+      "selector": "[data-cy=toggle-llm-tool-shell] input.el-switch__input", "state": "aria-checked" },
+    { "key": "files",     "label": "Файлы",            "kind": "toggle",
+      "selector": "[data-cy=toggle-llm-tool-files] input.el-switch__input", "state": "aria-checked" },
+    { "key": "charts",    "label": "Графики",          "kind": "toggle",
+      "selector": "[data-cy=toggle-llm-tool-charts] input.el-switch__input", "state": "aria-checked" },
+
+    { "key": "sysPromptOn", "label": "Системный промпт вкл", "kind": "toggle",
+      "selector": "[data-cy=system-prompt-switch] input.el-switch__input", "state": "aria-checked" },
+    { "key": "sysPrompt",   "label": "Системный промпт", "kind": "textarea",
+      "selector": "[data-cy=system-prompt-text-input]" },
+    { "key": "sysScope",    "label": "Промпт: Для модели", "kind": "toggle",
+      "selector": "[data-cy=general-or-model-switch] input.el-switch__input", "state": "aria-checked",
+      "note": "on = «Для модели», off = «Общий»" },
+
+    { "key": "confirm",   "label": "Подтвердить", "kind": "button", "selector": ".settings-dialog__confirm" },
+    { "key": "closeDlg",  "label": "Закрыть настройки", "kind": "button", "selector": ".settings-dialog__close" }
   ],
-  "extract": { "anchors": ["main", "[role=main]", "form", "[contenteditable]"], "depth": 4 },
+  "extract": { "anchors": [".settings-dialog", "main", "form"], "depth": 4 },
   "caps": { "prune": ["truncate"], "attach": "input[type=file]" }
 }
 ```
@@ -73,6 +104,7 @@
 | `required` | без него работа проекта деградирует (см. §3) |
 | `multi` | список (несколько узлов), по умолчанию для `list` |
 | `note` | подсказка человеку и ИИ, что это за поле |
+| `root` | (у набора) область поиска полей: `document.querySelector(root)` первым, иначе весь документ; у Syntx — `.settings-dialog` |
 | `by` / `at` / `gen` | кто и когда поставил селектор: `manual`, `wizard`, `debug` |
 | `levels` / `models` / `wait` | только для `kind: customSelect`; `state` — для `toggle`; `options` — для `tabs` |
 
@@ -104,9 +136,16 @@
 | поле уровня | смысл |
 |---|---|
 | `open` | кнопка-триггер, кликом раскрывает список |
-| `list` | контейнер опций (`[role=listbox]`, `[data-popper]`, `.menu`), появляется после клика |
+| `list` | (необязательно) контейнер опций — ждать его появления после клика |
+| `item` | селектор **самих опций** (`[role=option]`, `.el-select-dropdown__item`); ищется по всему документу (`:root`), не внутри `open` — поповеры телепортируются в `body` |
 | `option` | **как найти опцию**: `{by:"attr", attr:"data-value", value:"claude"}` \| `{by:"template", selector:"[data-value='{{model}}']"}` \| `{by:"text", value:"Claude"}` \| `{by:"contains", value:"Haiku 5.5"}` \| `{by:"index", value:2}` |
 | `current` | где прочитать текущее значение, чтобы убедиться, что выбор сработал |
+
+**Поповеры телепортируются.** `el-select`, `el-dropdown`, Element Plus popper, Vue teleport — список
+рендерится в `body`, **не внутри кнопки**. Поэтому `item`/`list` ищутся `document.querySelectorAll(...)`,
+а не `open.querySelector(...)`. В DOM могут одновременно висеть старые поповеры (от других селектов) —
+берём **только видимые** (`el.offsetParent !== null` и `getComputedStyle(el).display !== 'none'`), если
+их несколько — последний по порядку в документе. После выбора — `Escape`/клик вне.
 
 **Подвиды кастомного селекта** (`variant`, по умолчанию `dropdown`):
 
@@ -146,6 +185,44 @@
 раскрывает список, отдаёт `options: ["Claude","GPT","Gemini"]`, закрывает `Escape` и возвращает как есть;
 `mode:"state"` — `on`/`off` для тумблера. `bind` для `select` принимает `levels[].open/list/current`
 (а `option` — как есть), для `toggle` — `selector`+`state`.
+
+### 2.2 Реальная разметка Syntx (снята с `syntx.ai/ru/tool`, 2026-12-24)
+
+Диалог настроек — `.settings-dialog` (на широких — сайдбар, на узких — модалка, DOM один и тот же;
+существует только когда открыт). Внутри `.settings-dialog__body`:
+фильтр моделей `[data-cy=model-filter]`, выбор модели, и три карточки
+`[data-cy=settings-card]` с группами `settings-card--group-capabilities`, `--group-tools`, `--group-system-prompt`.
+
+| что | селектор | примечание |
+|---|---|---|
+| диалог настроек | `.settings-dialog` | ставить `root`, пока не открыт — полей нет |
+| закрыть | `.settings-dialog__close` | |
+| подтвердить | `.settings-dialog__confirm` | |
+| фильтр моделей (раскрыт) | `[data-cy=model-filter]` + класс `model-filter--open` | триггер `[data-cy=model-filter-toggle]` |
+| чипы фильтра | `[data-cy=model-filter-free]`, `[data-cy=model-filter-level-1…4]` | `button.model-filter__chip`, состояние — класс, `kind: chip` |
+| сброс фильтра | `[data-cy=model-filter-reset]` | `disabled`, когда сбрасывать нечего |
+| **семейство модели** | `[data-cy=ai-select-dialog-dropdown-menu]` (Element Plus `el-select`) | кликать `.el-select__wrapper`; значение — `.dialog-ai-select__option-label`; опции — `.el-select-dropdown__item` в **телепортированном** поповере (искать по `document`) |
+| **пресет модели** | `[data-cy=model-select-value]` (кастомный `button.model-select__value`) | значение — `.model-select__value-label`; бейдж «бесплатно» — `[data-cy=model-free]`; список пресетов — поповер (уточнить `probe mode:options`) |
+| тумблеры «Возможности» | `[data-cy=toggle-llm-capability-thinking]`, `…-planning` | состояние — `input.el-switch__input[aria-checked]`; класс `is-checked` на `.el-switch` |
+| тумблеры «Инструменты» | `[data-cy=toggle-llm-tool-search]`, `-code`, `-shell`, `-files`, `-charts` | то же; `shell` и `files` в снятом состоянии включены |
+| тумблер «Системный промпт» | `[data-cy=system-prompt-switch]` | `input.el-switch__input[aria-checked]` |
+| текст системного промпта | `[data-cy=system-prompt-text-input]` | `textarea`, `maxlength=4000`, значение не в атрибуте → читать `el.value` |
+| «Общий / Для модели» | `[data-cy=general-or-model-switch]` | тот же `el-switch`; `aria-checked=true` = «Для модели» |
+| сброс карточки | `[data-cy=settings-card-reset-btn]` | в `tools` и `system-prompt` |
+
+Особенности Element Plus, которые надо помнить в движке:
+
+- **`el-switch`** — кликабельный `div.el-switch` (или `label.setting-item`), а `aria-checked` живёт на
+  **скрытом `input.el-switch__input`** внутри. Поэтому у `toggle` `selector` = `… input.el-switch__input`
+  (читать состояние), `click` = внешний `[data-cy=toggle-…]`/`.el-switch` (куда кликать). Если `click`
+  не задан — кликаем по `selector.closest('.el-switch, [role=switch], button')`.
+- **`el-select`** — не `<select>`: `div.el-select` → `.el-select__wrapper` (клик) → поповер
+  `.el-select-dropdown` в `body` → `.el-select-dropdown__item` (у выбранного класс `is-selected`,
+  у недоступного — `is-disabled`). `input[role=combobox]` внутри — readonly, писать в него бесполезно.
+- **`el-textarea`** — обычный `<textarea class="el-textarea__inner">`, но значение ставится через
+  нативный сеттер + `input`/`change` (`kind: textarea`, `fill`).
+- **`data-cy`** — стабильные хуки самого Syntx (`toggle-…`, `model-filter-…`, `settings-card`), им и
+  держаться; классы `el-*` — от Element Plus, тоже стабильны, но версионны.
 
 ## 3. Назначение в проекте и деградация
 
