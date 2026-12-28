@@ -27,38 +27,44 @@
   "id": "syntx-text",
   "name": "Syntx · текст и код",
   "builtin": true,
-  "rev": 4,
-  "updatedAt": "2026-12-24T12:00:00Z",
-  "root": ".settings-dialog",
+  "rev": 5,
+  "updatedAt": "2026-12-28T12:00:00Z",
   "fields": [
-    { "key": "openSettings", "label": "Открыть настройки", "kind": "button", "selector": "…шестерёнка в шапке…", "note": "ставится пикером" },
-    { "key": "composer",  "label": "Поле ввода",      "kind": "textarea", "selector": "textarea#prompt", "required": true },
-    { "key": "send",      "label": "Кнопка отправки", "kind": "button",   "selector": "button[data-testid=send]", "required": true },
-    { "key": "messages",  "label": "Полотно чата",    "kind": "list",     "selector": "[data-msg-list] > *", "required": true },
-    { "key": "assistant", "label": "Ответы ИИ",       "kind": "list",     "selector": "[data-role=assistant]", "required": true },
-    { "key": "render",    "label": "Рендер файла",    "kind": "block",    "selector": "…" },
-    { "key": "modelOv",   "label": "Модель у рендера", "kind": "chip",    "selector": "[data-cy=…]" },
+    { "key": "openSettings", "label": "Открыть настройки", "kind": "button", "selector": ".form-settings__gear" },
+    { "key": "tabs", "label": "Вкладки настроек", "kind": "tabs", "options": [
+        { "value": "prompt", "selector": ".settings-layout__tab:nth-child(1)" },
+        { "value": "about",  "selector": ".settings-layout__tab:nth-child(2)" } ] },
+
+    { "key": "composer", "label": "Поле ввода",      "kind": "textarea", "selector": "textarea[data-cy=chat-input-prompt]", "required": true },
+    { "key": "send",     "label": "Отправить",       "kind": "button",   "selector": "button[data-cy=chat-input-send-btn]", "required": true },
+    { "key": "attach",   "label": "Вложения",        "kind": "button",   "selector": ".upload-actions input[type=file]" },
+    { "key": "messages", "label": "Полотно чата",    "kind": "list",     "selector": ".chat-message", "required": true },
+    { "key": "assistant","label": "Ответы ИИ",       "kind": "list",     "selector": ".chat-message[data-is-bot=\"true\"]", "required": true },
+    { "key": "user",     "label": "Сообщения юзера", "kind": "list",     "selector": ".chat-message[data-is-bot=\"false\"]" },
+    { "key": "answer",   "label": "Ответ ИИ (текст)", "kind": "block",   "selector": "[data-cy=bot-message-text]" },
+    { "key": "userText", "label": "Текст юзера",     "kind": "text",     "selector": "[data-cy=user-message-text-item]" },
 
     { "key": "model", "label": "Модель", "kind": "customSelect", "levels": [
         { "open": "[data-cy=ai-select-dialog-dropdown-menu] .el-select__wrapper",
-          "item": ".el-select-dropdown__item",
-          "option": { "by": "text", "value": "Claude" },
+          "item": ".el-select-dropdown__item[role=option]",
+          "option": { "by": "attr", "attr": "data-cy", "value": "ai-claude" },
           "current": "[data-cy=ai-select-dialog-dropdown-menu] .dialog-ai-select__option-label" },
         { "open": "[data-cy=model-select-value]",
           "item": "[role=option]",
           "option": { "by": "contains", "value": "Haiku 5.5" },
           "current": "[data-cy=model-select-value] .model-select__value-label" }
-      ], "models": ["Claude Haiku 5.5", "Claude Sonnet 5"], "wait": 600 },
+      ], "models": ["Claude Haiku 5.5", "Claude Sonnet 5"], "wait": 600,
+      "note": "уровень 1 — семейство: data-cy=ai-claude|ai-chatgpt|ai-gemini|ai-grok|ai-deepseek|ai-perplexity|ai-qwen|ai-zai|ai-kimi; уровень 2 — пресет, его список ещё не снят" },
 
     { "key": "modelFilter", "label": "Фильтр моделей", "kind": "toggle",
       "selector": "[data-cy=model-filter]", "state": "class", "stateOn": "model-filter--open",
       "click": "[data-cy=model-filter-toggle]" },
-    { "key": "freeChip",  "label": "Фильтр: бесплатные", "kind": "chip", "selector": "[data-cy=model-filter-free]" },
-    { "key": "lvl1",      "label": "Фильтр: низкий",     "kind": "chip", "selector": "[data-cy=model-filter-level-1]" },
-    { "key": "lvl2",      "label": "Фильтр: средний",    "kind": "chip", "selector": "[data-cy=model-filter-level-2]" },
-    { "key": "lvl3",      "label": "Фильтр: высокий",    "kind": "chip", "selector": "[data-cy=model-filter-level-3]" },
-    { "key": "lvl4",      "label": "Фильтр: максимум",   "kind": "chip", "selector": "[data-cy=model-filter-level-4]" },
-    { "key": "filterReset","label": "Сброс фильтра",     "kind": "button","selector": "[data-cy=model-filter-reset]" },
+    { "key": "freeChip",  "label": "Только бесплатные",  "kind": "chip", "selector": "[data-cy=model-filter-free]" },
+    { "key": "lvl1",      "label": "Скорость: низкая",   "kind": "chip", "selector": "[data-cy=model-filter-level-1]" },
+    { "key": "lvl2",      "label": "Скорость: средняя",  "kind": "chip", "selector": "[data-cy=model-filter-level-2]" },
+    { "key": "lvl3",      "label": "Скорость: высокая",  "kind": "chip", "selector": "[data-cy=model-filter-level-3]" },
+    { "key": "lvl4",      "label": "Скорость: максимум", "kind": "chip", "selector": "[data-cy=model-filter-level-4]" },
+    { "key": "filterReset","label": "Сбросить фильтр",    "kind": "button", "selector": "[data-cy=model-filter-reset]" },
 
     { "key": "thinking",  "label": "Размышление",      "kind": "toggle",
       "selector": "[data-cy=toggle-llm-capability-thinking] input.el-switch__input", "state": "aria-checked",
@@ -76,6 +82,9 @@
       "selector": "[data-cy=toggle-llm-tool-files] input.el-switch__input", "state": "aria-checked" },
     { "key": "charts",    "label": "Графики",          "kind": "toggle",
       "selector": "[data-cy=toggle-llm-tool-charts] input.el-switch__input", "state": "aria-checked" },
+    { "key": "deepResearch", "label": "Deep research",  "kind": "toggle",
+      "selector": "[data-cy=toggle-llm-deep-research] input.el-switch__input", "state": "aria-checked",
+      "click": "[data-cy=toggle-llm-deep-research]" },
 
     { "key": "sysPromptOn", "label": "Системный промпт вкл", "kind": "toggle",
       "selector": "[data-cy=system-prompt-switch] input.el-switch__input", "state": "aria-checked" },
@@ -85,11 +94,15 @@
       "selector": "[data-cy=general-or-model-switch] input.el-switch__input", "state": "aria-checked",
       "note": "on = «Для модели», off = «Общий»" },
 
-    { "key": "confirm",   "label": "Подтвердить", "kind": "button", "selector": ".settings-dialog__confirm" },
-    { "key": "closeDlg",  "label": "Закрыть настройки", "kind": "button", "selector": ".settings-dialog__close" }
+    { "key": "resetAll",  "label": "Сбросить все настройки чата", "kind": "button", "selector": "[data-cy=reset-chat-settings-btn]" },
+    { "key": "expandAll", "label": "Открыть все карточки",        "kind": "button", "selector": "[data-cy=hide-all-chat-settings-btn]",
+      "note": "кнопка подписана «Открыть все»" },
+    { "key": "confirm",   "label": "Подтвердить (модалка)",       "kind": "button", "selector": ".settings-dialog__confirm",
+      "note": "необязательна: выбор применяется сразу; на широком экране кнопки нет вообще" },
+    { "key": "closeDlg",  "label": "Закрыть настройки",           "kind": "button", "selector": ".settings-dialog__close" }
   ],
-  "extract": { "anchors": [".settings-dialog", "main", "form"], "depth": 4 },
-  "caps": { "prune": ["truncate"], "attach": "input[type=file]" }
+  "extract": { "anchors": [".chat-content__wrapper", ".settings-layout", ".settings-dialog", "main"], "depth": 4 },
+  "caps": { "prune": ["truncate"], "attach": ".upload-actions input[type=file]" }
 }
 ```
 
@@ -99,12 +112,12 @@
 |---|---|
 | `key` | имя, `[a-z][a-zA-Z0-9_]{1,23}`, уникально в наборе; на него ссылаются протокол и промпты (`{{field.price}}`) |
 | `label` | человеческое название в редакторе |
-| `kind` | `input \| textarea \| contenteditable \| button \| list \| block \| text \| **customSelect** \| **native** \| toggle \| tabs \| custom` |
+| `kind` | `input \| textarea \| contenteditable \| button \| list \| block \| text \| **customSelect** \| **native** \| toggle \| **chip** \| tabs \| custom` |
 | `selector` | CSS-селектор; для `customSelect` — `levels[]`, для `native` — `<select>`, для `toggle` — сам переключатель, для `tabs` — `options[]` (см. §2.1) |
 | `required` | без него работа проекта деградирует (см. §3) |
 | `multi` | список (несколько узлов), по умолчанию для `list` |
 | `note` | подсказка человеку и ИИ, что это за поле |
-| `root` | (у набора) область поиска полей: `document.querySelector(root)` первым, иначе весь документ; у Syntx — `.settings-dialog` |
+| `root` | (у набора, необязательно) область поиска полей: `document.querySelector(root)`, иначе весь документ. У Syntx **не задаём**: настройки живут то в `.settings-dialog` (модалка), то в `.settings-layout` (сайдбар) |
 | `by` / `at` / `gen` | кто и когда поставил селектор: `manual`, `wizard`, `debug` |
 | `levels` / `models` / `wait` | только для `kind: customSelect`; `state` — для `toggle`; `options` — для `tabs` |
 
@@ -147,6 +160,10 @@
 берём **только видимые** (`el.offsetParent !== null` и `getComputedStyle(el).display !== 'none'`), если
 их несколько — последний по порядку в документе. После выбора — `Escape`/клик вне.
 
+**`chip` — кнопка-чипс с классом-состоянием.** Клик переключает; нажатое состояние —
+класс `is-active` (переопределяется `stateOn`), читается по тому же `selector`. Используется
+для мультифильтров (`.model-filter__chip`).
+
 **Подвиды кастомного селекта** (`variant`, по умолчанию `dropdown`):
 
 | `variant` | разметка | как выбрать |
@@ -186,43 +203,72 @@
 `mode:"state"` — `on`/`off` для тумблера. `bind` для `select` принимает `levels[].open/list/current`
 (а `option` — как есть), для `toggle` — `selector`+`state`.
 
-### 2.2 Реальная разметка Syntx (снята с `syntx.ai/ru/tool`, 2026-12-24)
+### 2.2 Реальная разметка Syntx (снята с `syntx.ai/ru/tool`, 2026-12-28)
 
-Диалог настроек — `.settings-dialog` (на широких — сайдбар, на узких — модалка, DOM один и тот же;
-существует только когда открыт). Внутри `.settings-dialog__body`:
-фильтр моделей `[data-cy=model-filter]`, выбор модели, и три карточки
-`[data-cy=settings-card]` с группами `settings-card--group-capabilities`, `--group-tools`, `--group-system-prompt`.
+Настройки существуют в **двух видах**, поля внутри — те же самые:
+
+- **широкий экран — сайдбар** `.chat-layout__settings > .settings > .settings-layout`: вкладки
+  `.settings-layout__tab` («Промпт» / «О модели», активная — `--active`), карточки-аккордеоны
+  `[data-cy=settings-card]` (в снятой разметке **свёрнуты**: `.settings-card__body` без `--open`),
+  внизу `[data-cy=reset-chat-settings-btn]` («Сбросить все») и `[data-cy=hide-all-chat-settings-btn]`
+  («Открыть все»). Композер `.chat-input` живёт **прямо в панели настроек**.
+- **узкий экран — модалка** `.settings-dialog`: фильтр моделей, выбор модели, те же карточки
+  (открыты: `--open`), закрытие `.settings-dialog__close`, внизу `.settings-dialog__confirm`
+  («Подтвердить»).
+
+**Свёрнутая карточка** прячет содержимое через `display: none`: `[data-cy=toggle-llm-…]` в DOM есть,
+но кликнуть нельзя. Правило движка: если поле ищется внутри `.settings-card__body` без `--open` —
+сначала клик по `[data-cy=settings-card-header]` этой карточки (или по «Открыть все»), потом работать.
 
 | что | селектор | примечание |
 |---|---|---|
-| диалог настроек | `.settings-dialog` | ставить `root`, пока не открыт — полей нет |
-| закрыть | `.settings-dialog__close` | |
-| подтвердить | `.settings-dialog__confirm` | |
+| настройки (сайдбар) | `.settings-layout` | широкий экран |
+| настройки (модалка) | `.settings-dialog` | узкий экран |
+| вкладки | `.settings-layout__tab`, активная `--active` | 1-я «Промпт», 2-я «О модели» |
+| карточка | `[data-cy=settings-card]` + `settings-card--group-capabilities` / `-tools` / `-system-prompt` / `-about` | раскрыть — клик по `[data-cy=settings-card-header]` |
+| «Сбросить все» | `[data-cy=reset-chat-settings-btn]` | сайдбар, сбрасывает все настройки чата |
+| «Открыть все» | `[data-cy=hide-all-chat-settings-btn]` | раскрывает все карточки |
+| закрыть модалку | `.settings-dialog__close` | |
+| подтвердить | `.settings-dialog__confirm` | **необязательно**, см. ниже |
 | фильтр моделей (раскрыт) | `[data-cy=model-filter]` + класс `model-filter--open` | триггер `[data-cy=model-filter-toggle]` |
-| чипы фильтра | `[data-cy=model-filter-free]`, `[data-cy=model-filter-level-1…4]` | `button.model-filter__chip`, состояние — класс, `kind: chip` |
+| чипы фильтра | `[data-cy=model-filter-free]`, `[data-cy=model-filter-level-1…4]` | `button.model-filter__chip`, нажатый — класс **`is-active`**, `kind: chip` |
 | сброс фильтра | `[data-cy=model-filter-reset]` | `disabled`, когда сбрасывать нечего |
-| **семейство модели** | `[data-cy=ai-select-dialog-dropdown-menu]` (Element Plus `el-select`) | кликать `.el-select__wrapper`; значение — `.dialog-ai-select__option-label`; опции — `.el-select-dropdown__item` в **телепортированном** поповере (искать по `document`) |
-| **пресет модели** | `[data-cy=model-select-value]` (кастомный `button.model-select__value`) | значение — `.model-select__value-label`; бейдж «бесплатно» — `[data-cy=model-free]`; список пресетов — поповер (уточнить `probe mode:options`) |
-| тумблеры «Возможности» | `[data-cy=toggle-llm-capability-thinking]`, `…-planning` | состояние — `input.el-switch__input[aria-checked]`; класс `is-checked` на `.el-switch` |
+| **семейство модели** | `[data-cy=ai-select-dialog-dropdown-menu]` (Element Plus `el-select`) | клик по `.el-select__wrapper`, значение — `.dialog-ai-select__option-label` |
+| **поповер семейств** | `.el-popper.model-dropdown-popper.ai-select-popper` → `.el-select-dropdown` → `ul.el-select-dropdown__list[role=listbox]` | **телепорт в `body`**; закрытый поповер висит в DOM с `display: none` и `aria-hidden="true"` — брать только видимый |
+| опции семейств | `li.el-select-dropdown__item[role=option]` | `data-cy="ai-claude" \| ai-chatgpt \| ai-gemini \| ai-grok \| ai-deepseek \| ai-perplexity \| ai-qwen \| ai-zai \| ai-kimi`; подпись — `.ai-select__option-label`; выбранная — `.is-selected` |
+| **пресет модели** | `[data-cy=model-select-value]` (`button.model-select__value`) | значение — `.model-select__value-label`, бейдж «бесплатно» — `[data-cy=model-free]`; список пресетов **ещё не снят** (уточнить `probe mode:options`) |
+| тумблеры «Возможности» | `[data-cy=toggle-llm-capability-thinking]`, `…-planning` | состояние — `input.el-switch__input[aria-checked]`, класс `is-checked` на `.el-switch` |
 | тумблеры «Инструменты» | `[data-cy=toggle-llm-tool-search]`, `-code`, `-shell`, `-files`, `-charts` | то же; `shell` и `files` в снятом состоянии включены |
+| «Deep research» | `[data-cy=toggle-llm-deep-research]` | тот же `el-switch`, лежит в композере |
 | тумблер «Системный промпт» | `[data-cy=system-prompt-switch]` | `input.el-switch__input[aria-checked]` |
 | текст системного промпта | `[data-cy=system-prompt-text-input]` | `textarea`, `maxlength=4000`, значение не в атрибуте → читать `el.value` |
 | «Общий / Для модели» | `[data-cy=general-or-model-switch]` | тот же `el-switch`; `aria-checked=true` = «Для модели» |
 | сброс карточки | `[data-cy=settings-card-reset-btn]` | в `tools` и `system-prompt` |
 
-Особенности Element Plus, которые надо помнить в движке:
+**Про «Подтвердить».** Кнопка есть только в модалке; на широком экране её нет, а в модалке выбор
+применяется **сразу** — «Подтвердить» просто закрывает диалог. Поэтому `confirm` — опциональное поле,
+и движок **не должен** ждать подтверждения: критерий успеха — `current` в уровне `customSelect`
+или `state` у `toggle` (и далее проверка, что значение на странице изменилось).
 
-- **`el-switch`** — кликабельный `div.el-switch` (или `label.setting-item`), а `aria-checked` живёт на
-  **скрытом `input.el-switch__input`** внутри. Поэтому у `toggle` `selector` = `… input.el-switch__input`
-  (читать состояние), `click` = внешний `[data-cy=toggle-…]`/`.el-switch` (куда кликать). Если `click`
-  не задан — кликаем по `selector.closest('.el-switch, [role=switch], button')`.
-- **`el-select`** — не `<select>`: `div.el-select` → `.el-select__wrapper` (клик) → поповер
-  `.el-select-dropdown` в `body` → `.el-select-dropdown__item` (у выбранного класс `is-selected`,
-  у недоступного — `is-disabled`). `input[role=combobox]` внутри — readonly, писать в него бесполезно.
-- **`el-textarea`** — обычный `<textarea class="el-textarea__inner">`, но значение ставится через
-  нативный сеттер + `input`/`change` (`kind: textarea`, `fill`).
-- **`data-cy`** — стабильные хуки самого Syntx (`toggle-…`, `model-filter-…`, `settings-card`), им и
-  держаться; классы `el-*` — от Element Plus, тоже стабильны, но версионны.
+### 2.3 Разметка чата Syntx
+
+| что | селектор | примечание |
+|---|---|---|
+| лента | `.chat-content__wrapper` | |
+| сообщение | `.chat-message[data-id][data-is-bot="true\|false"]` | `data-is-bot` — кто автор |
+| сообщение юзера | `.chat-message__item--right` | текст `[data-cy=user-message-text-item]` → `.default-message__markdown`; кнопки `[data-cy=user-message-copy-btn]`, `[data-cy=user-message-delete-btn]` |
+| ответ ИИ | `.bot-text-message.chat-message__item--left` | тело `[data-cy=bot-message-text]` (`.markdown-renderer.html-content`) |
+| **конец генерации** | `.bot-text-message[processing="false"]` | пока идёт — `processing="true"`; готовый признак завершения стрима |
+| блоки инструментов | `.message-block[data-cy=tool-call-block][data-tool=run_shell]`, `[data-cy=file-block]` | внутри `pwd; ls -a`, заголовки «Shell» / «Чтение файла», статус `_done` |
+| действия над ответом | `[data-cy=bot-message-copy-btn]`, `[data-cy=bot-message-favorite-btn]`, `[data-cy=bot-message-dropdown-btn]` | удаление — в дропдауне: `[data-cy=bot-message-dropdown-delete-btn]` (два клика) |
+| время | `.bot-message-action-bar__timestamp`, `.default-message__created-at` | |
+| поле ввода | `textarea[data-cy=chat-input-prompt]` | `textarea.textarea-input`, placeholder «Напишите ваш промпт...»; значение приходит и в атрибуте `value` |
+| отправить | `button[data-cy=chat-input-send-btn]` | `button.send-actions__send`; во время генерации превращается в стоп — уточнить `data-cy` |
+| вложения | `.upload-actions input[type=file]` | `data-cy="upload-files-btn:20"` — **динамический суффикс**, не использовать |
+| голос | `[data-cy=start-voice-recording-btn]` | |
+| лимит | `[data-cy=limit-tag-btn]` | кольцо прогресса `el-progress--circle` |
+| шестерёнка | `.form-settings__gear` | открывает настройки (модалка/сайдбар) |
+| «Назад»/выход из настроек | `.settings-footer-back__button` | внутри модалки, в сайдбаре не нужен |
 
 ## 3. Назначение в проекте и деградация
 

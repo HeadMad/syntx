@@ -1,27 +1,27 @@
 # STATE
 
-## Сделано — реальные селекторы Syntx по снятой разметке `.settings-dialog`
-- `SELECTORS.md` §2: пример набора `syntx-text` переписан на **реальные селекторы** из разметки:
-  `root: .settings-dialog`; модель — `customSelect` из двух уровней: Element Plus `el-select`
-  (`[data-cy=ai-select-dialog-dropdown-menu] .el-select__wrapper`, опции `.el-select-dropdown__item`,
-  значение `.dialog-ai-select__option-label`) → кастомный `[data-cy=model-select-value]`
-  (значение `.model-select__value-label`); тумблеры — `[data-cy=toggle-llm-…]` (thinking, planning,
-  tool-search/code/shell/files/charts), состояние `input.el-switch__input[aria-checked]`;
-  `sysPromptOn` `[data-cy=system-prompt-switch]`, `sysPrompt` `[data-cy=system-prompt-text-input]`,
-  `sysScope` `[data-cy=general-or-model-switch]` (on = «Для модели»); filter: `[data-cy=model-filter]`
-  (+`model-filter--open`), чипы `model-filter-free`/`level-1…4` (`kind: chip`), `model-filter-reset`;
-  `.settings-dialog__confirm` / `__close`.
-- Схема: у набора `root` (область поиска), у уровня `customSelect` — `item` (селектор опций, глобально),
-  `list` — необязателен; у `toggle` — `click` (куда кликать) отдельно от `selector` (где читать `state`).
-- §2.1: поповеры телепортируются в `body` → `item`/`list` ищем `document.querySelectorAll`, только видимые
-  (`offsetParent !== null`), при нескольких — последний; после выбора `Escape`.
-- §2.2 (новый): таблица «что → селектор» по реальной разметке + особенности Element Plus
-  (`el-switch`, `el-select` — readonly combobox, `el-textarea` — нативный сеттер+`input`/`change`).
-- `PROTOCOL.md` §2.3: `toggle.click`, телепорт поповеров; журнал в `PROJECT.md`.
+## Сделано — селекторы Syntx по новой разметке (поповер моделей, чат, сайдбар)
+- Модель: уровень 1 — семейство, `li.el-select-dropdown__item[role=option]` c `data-cy=ai-claude|ai-chatgpt|…`
+  (`ai-gemini|ai-grok|ai-deepseek|ai-perplexity|ai-qwen|ai-zai|ai-kimi`), подпись `.ai-select__option-label`,
+  поповер `.el-popper.model-dropdown-popper` → `.el-select-dropdown` (телепорт в body, закрытый `display:none`).
+  Уровень 2 — пресет `[data-cy=model-select-value]`, список пресетов ещё НЕ снят.
+- Чипы фильтра: `kind: chip`, нажатый — класс `is-active`. Сброс — `[data-cy=model-filter-reset]`.
+- Настройки в двух видах: сайдбар `.settings-layout` (карточки свёрнуты, композер `.chat-input` внутри,
+  вкладки `.settings-layout__tab` «Промпт»/«О модели», `reset-chat-settings-btn`, `hide-all-chat-settings-btn`
+  = «Открыть все») и модалка `.settings-dialog` (`__close`, `__confirm`).
+- «Подтвердить» необязателен: на широком экране кнопки нет, выбор применяется сразу → движок не ждёт confirm.
+- Чат: лента `.chat-content__wrapper`, `.chat-message[data-id][data-is-bot]`, юзер `[data-cy=user-message-text-item]`,
+  ответ `[data-cy=bot-message-text]`, конец генерации `.bot-text-message[processing="false"]`,
+  композер `textarea[data-cy=chat-input-prompt]`, send `[data-cy=chat-input-send-btn]`,
+  вложения `.upload-actions input[type=file]` (data-cy счётчик — не использовать), шестерёнка `.form-settings__gear`,
+  deep research `[data-cy=toggle-llm-deep-research]`.
+- Доки: `SELECTORS.md` §2 (пример JSON, `kind: chip`), §2.1 (chip), §2.2 (реальные селекторы), §2.3 (чат);
+  `PROTOCOL.md` §2.3 (правила: карточки, confirm, processing, поповеры, динамичные data-cy), §2.4 (`chip`).
 
 ## Изменённые файлы
 - `apps/extension/docs/SELECTORS.md`, `apps/extension/docs/PROTOCOL.md`, `PROJECT.md`.
 
 ## Следующий шаг
-- Код: `src/sets/controls.js` — `customSelect` (open→wait→видимые item→match→click→check `current`),
-  `toggle` (state + click), `chip`, `native`; `probe mode:options|state`; `root`-скоуп.
+- Код `src/sets/controls.js`: `customSelect` (open→wait→видимые item→match→click→current), `toggle` (state+click),
+  `chip` (клик по классу `is-active`), `native`; раскрытие карточек перед работой; `probe mode:options|state`.
+- Осталось снять: список пресетов модели (`model-select`) и `data-cy` кнопки «стоп».
