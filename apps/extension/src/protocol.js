@@ -73,14 +73,15 @@ export const CONFIGS = {
 			},
 			{
 				"id": "tg-bot",
-				"title": "Telegram-бот (Serverless / Edge)",
+				"title": "Telegram-бот (Serverless / Webhook)",
 				"icon": "🤖",
-				"summary": "Вебхуки на Bun/Node, без фреймворка, БД рядом",
+				"summary": "Bot API через setWebhook: HTTPS-эндпоинт, secret_token, ответ 200 сразу; grammY + Hono на Workers / Vercel / Deno Deploy, состояние в KV / D1 / Postgres",
 				"stack": [
-					"Bun / Node.js",
-					"Pure JS",
-					"Webhooks",
-					"SQLite / Supabase"
+					"grammY",
+					"Hono",
+					"Cloudflare Workers / Vercel / Deno Deploy",
+					"setWebhook + secret_token",
+					"KV / D1 / Postgres"
 				],
 				"lang": "JS",
 				"langs": [
@@ -89,7 +90,7 @@ export const CONFIGS = {
 				],
 				"entry": "src/index.js",
 				"extraLabel": "Своя технология",
-				"extraPlaceholder": "Например: grammY, Cloudflare Workers"
+				"extraPlaceholder": "Например: Cloudflare D1, Upstash Redis, Telegram Stars"
 			},
 			{
 				"id": "backend-api",
